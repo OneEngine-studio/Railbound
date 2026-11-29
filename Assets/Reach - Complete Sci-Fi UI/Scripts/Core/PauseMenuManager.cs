@@ -67,7 +67,7 @@ namespace Michsky.UI.Reach
         public void OpenPauseMenu()
         {
             if (isOn == true) { return; }
-            if (setTimeScale == true) { Time.timeScale = 0; }
+            if (setTimeScale == true && !InNetworkMatch()) { Time.timeScale = 0; }
             if (inputBlockDuration > 0)
             {
                 AllowClosing(false);
@@ -89,6 +89,13 @@ namespace Michsky.UI.Reach
                 EventSystem.current.SetSelectedGameObject(null);
                 EventSystem.current.SetSelectedGameObject(continueButton.gameObject);
             }
+        }
+
+        // a networked match goes on while the menu is open: freezing local time would only freeze this player's view of it
+        private static bool InNetworkMatch()
+        {
+            var net = Unity.Netcode.NetworkManager.Singleton;
+            return net != null && net.IsListening;
         }
 
         public void ClosePauseMenu()

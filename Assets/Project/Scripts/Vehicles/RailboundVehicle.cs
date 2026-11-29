@@ -373,6 +373,16 @@ namespace Railbound.Vehicles
             if (on > 0 && Application.isEditor) Debug.Log($"[Vehicle] {name}: {on} driving aids on (TCS / ABS / ESC).");
         }
 
+        private float prefabSoundVolume = -1f;
+
+        /// <summary>The player's Master x SFX level for this vehicle's own sounds (NWH plays them through its own mixer).</summary>
+        public void SetSoundLevel(float level)
+        {
+            if (vc == null || vc.soundManager == null) return;
+            if (prefabSoundVolume < 0f) prefabSoundVolume = vc.soundManager.masterVolume;
+            vc.soundManager.masterVolume = prefabSoundVolume * level;
+        }
+
         private void OnVehicleInitialized()
         {
             initialized = true;

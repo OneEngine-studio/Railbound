@@ -60,6 +60,20 @@ public class JUNetworkPlayer : NetworkBehaviour
         SuppressDummyMannequinMeshes();
     }
 
+    // The prefab's AudioSource is 2D, which suits the player's own character only: another player's footsteps and hits were
+    // heard at full volume from anywhere on the map. A copy's body sounds come from where it stands and fade out by 40 m.
+    private void MakeBodyAudioPositional()
+    {
+        foreach (var source in GetComponents<AudioSource>())
+        {
+            source.spatialBlend = 1f;
+            source.dopplerLevel = 0f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = 2f;
+            source.maxDistance = 40f;
+        }
+    }
+
     public override void OnNetworkSpawn()
     {
         if (IsServer && Railbound.Networking.ServerMatchSession.TryGetTeam(OwnerClientId, out int squad, out int squadSlot))
@@ -79,6 +93,7 @@ public class JUNetworkPlayer : NetworkBehaviour
 
         if (!IsOwner)
         {
+            MakeBodyAudioPositional();
             rightHandItem.OnValueChanged += OnRightHandItemChanged;
             ApplyRemoteItem(rightHandItem.Value);
         }
