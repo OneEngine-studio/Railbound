@@ -459,7 +459,7 @@ namespace JUTPS.CameraSystems
 		{
 			// Railbound: the player's Field Of View setting widens (or narrows) every camera state by the same amount, relative to the
 			// slider's lowest value: the states (normal, aiming, driving) are re-applied every frame, so setting the camera once did nothing
-			FOV = Mathf.Clamp(FOV + PlayerFovOffset, 20f, 130f);
+			FOV = Mathf.Clamp(FOV + PlayerFovOffset + Railbound.Feel.CameraFeel.SprintFovOffset, 20f, 130f);
 			if (mCamera.orthographic == true)
 			{
 				mCamera.orthographicSize = FOV / 10;

@@ -115,6 +115,18 @@ namespace Railbound.Audio
             }
             r.AppendLine($"keys: inventory {Railbound.UI.PlayerKeys.ActionKeyLabel("Open Inventory", "none")}, interact {Railbound.UI.PlayerKeys.ActionKeyLabel("Interact", "none")}, map {Railbound.UI.PlayerKeys.Map}, seat {Railbound.UI.PlayerKeys.Seat}");
 
+            // jump and landing: lift the player 4 m and let it fall
+            int lands = Railbound.Feel.MovementFeel.Landings;
+            var nt = Me.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+            var body = Me.GetComponent<Rigidbody>();
+            yield return new WaitForSecondsRealtime(1f);
+            Vector3 high = Me.transform.position + Vector3.up * 4f;
+            if (nt != null && nt.IsSpawned && nt.CanCommitToTransform) nt.Teleport(high, Me.transform.rotation, Me.transform.localScale); else Me.transform.position = high;
+            if (body != null) body.velocity = Vector3.zero;
+            yield return new WaitForSecondsRealtime(3f);
+            r.AppendLine($"fall from 4 m: landings {lands} -> {Railbound.Feel.MovementFeel.Landings}, jumps {Railbound.Feel.MovementFeel.Jumps}, alive {Me != null && !Me.GetComponent<JUHealth>().IsDead}");
+            r.AppendLine($"movement clips: jump {Resources.Load<AudioClip>("Audio/Movement/Jump") != null}, land {Resources.Load<AudioClip>("Audio/Movement/Player_Land") != null}");
+
             File.WriteAllText(Path.Combine(dir, "audio.txt"), r.ToString());
             Debug.Log("[AudioProbe] DONE\n" + r);
         }
