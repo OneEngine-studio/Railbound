@@ -280,6 +280,7 @@ namespace Railbound.Vehicles
 
             Vector3 center = transform.TransformPoint(localBounds.center);
             Fireball(center);
+            Railbound.Feel.CameraFeel.Shake(center, 40f);
             var clip = Resources.Load<AudioClip>("NWH Vehicle Physics 2/Defaults/Sound/Crash");
             if (clip != null) Boom(center, clip);
 
