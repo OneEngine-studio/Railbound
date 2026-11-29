@@ -89,7 +89,7 @@ namespace Railbound.Vehicles
                     inputCooldown = Time.unscaledTime + 0.4f;
                     v.RequestExit(pc.gameObject);
                 }
-                else if (controls && kb != null && kb.cKey.wasPressedThisFrame)
+                else if (controls && Railbound.UI.PlayerKeys.Pressed(Railbound.UI.PlayerKeys.Seat))
                 {
                     int next = NextFreeSeat(v, seated.Seat);
                     if (next >= 0) v.RequestMove(pc.gameObject, next); else Toast("NO FREE SEAT");
@@ -192,8 +192,8 @@ namespace Railbound.Vehicles
             float mx = look ? JUInput.GetAxis(JUInput.Axis.RotateHorizontal) : 0f;
             float my = look ? JUInput.GetAxis(JUInput.Axis.RotateVertical) : 0f;
             float sens = tps.DrivingVehicleCameraState != null ? tps.DrivingVehicleCameraState.RotationSensibility : 4f;
-            yaw += mx * sens * tps.GeneralSensibility;
-            pitch -= my * sens * tps.GeneralVerticalSensibility;
+            yaw += mx * sens * tps.GeneralSensibility * Railbound.UI.LookSettings.Sensitivity;
+            pitch -= my * sens * tps.GeneralVerticalSensibility * Railbound.UI.LookSettings.VerticalScale;
             pitch = Mathf.Clamp(pitch, -20f, 60f);
             if (Mathf.Abs(mx) + Mathf.Abs(my) > 0.01f) lastMouse = Time.unscaledTime;
 
@@ -289,7 +289,7 @@ namespace Railbound.Vehicles
             {
                 int seat = offered.PreferredFreeSeat(pc.transform.position);
                 bool full = seat < 0;
-                promptKey.text = "F";
+                promptKey.text = Railbound.UI.PlayerKeys.ActionKeyLabel("Interact", "F");
                 keyBox.color = full ? Faint : Color.white;
                 promptKey.color = full ? Faint : Color.black;
                 promptVerb.text = full ? "FULL" : offered.SeatDef(seat).Driver ? "DRIVE" : "RIDE";
@@ -316,9 +316,10 @@ namespace Railbound.Vehicles
                 gearText.text = gear < 0 ? "R" : gear == 0 ? "N" : gear.ToString();
                 bool driver = seated.IsDriver;
                 seatText.text = (driver ? "DRIVER" : "PASSENGER") + "  ·  " + v.DisplayName;
+                string exitKey = Railbound.UI.PlayerKeys.ActionKeyLabel("Interact", "F"), seatKey = Railbound.UI.PlayerKeys.Label(Railbound.UI.PlayerKeys.Seat);
                 keysText.text = driver
-                    ? "<b>F</b> EXIT    <b>C</b> SEAT    <b>SPACE</b> HANDBRAKE    <b>SHIFT</b> BOOST    <b>H</b> HORN    <b>L</b> LIGHTS"
-                    : "<b>F</b> EXIT    <b>C</b> SEAT";
+                    ? $"<b>{exitKey}</b> EXIT    <b>{seatKey}</b> SEAT    <b>SPACE</b> HANDBRAKE    <b>SHIFT</b> BOOST    <b>H</b> HORN    <b>L</b> LIGHTS"
+                    : $"<b>{exitKey}</b> EXIT    <b>{seatKey}</b> SEAT";
                 var s = v.Seats;
                 for (int i = 0; i < seatDots.Length; i++)
                 {

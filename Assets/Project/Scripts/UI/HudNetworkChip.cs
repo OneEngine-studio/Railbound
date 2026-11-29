@@ -40,6 +40,7 @@ namespace Railbound.UI
         {
             var nm = NetworkManager.Singleton;
             _show = nm != null && (nm.IsClient || nm.IsServer) && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            _show &= PlayerPrefs.GetString("Switch_Account_ShowPing", "true") != "false";   // the Show Ping Counter setting
             if (!_show) return;
 
             Color c = Color.white; string ping;

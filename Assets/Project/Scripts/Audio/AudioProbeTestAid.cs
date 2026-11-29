@@ -87,6 +87,34 @@ namespace Railbound.Audio
             r.AppendLine($"pause: paused={JUPauseGame.IsPaused} timeScale before {before:0.00} while paused {Time.timeScale:0.00}");
             JUPauseGame.SetPaused(false);
 
+            // the settings menu: which rows show, the look controls, and screenshots of each tab
+            var menu = FindFirstObjectByType<Michsky.UI.Reach.PauseMenuManager>(FindObjectsInactive.Include);
+            if (menu != null)
+            {
+                menu.OpenPauseMenu();
+                yield return new WaitForSecondsRealtime(1f);
+                var managers = FindObjectsByType<Michsky.UI.Reach.PanelManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                managers.FirstOrDefault(m => m.panels.Any(p => p.panelName == "Settings"))?.OpenPanel("Settings");
+                yield return new WaitForSecondsRealtime(1.5f);
+                var tabs = managers.FirstOrDefault(m => m.panels.Any(p => p.panelName == "Controls"));
+                if (tabs != null)
+                    foreach (var tab in new[] { "Controls", "Account" })
+                    {
+                        tabs.OpenPanel(tab);
+                        yield return new WaitForSecondsRealtime(1.5f);
+                        var panel = tabs.panels.First(p => p.panelName == tab).panelObject;
+                        var rows = panel.GetComponentsInChildren<Transform>(true).Where(t => t.parent != null && t.parent.name == "Layout Group").ToList();
+                        r.AppendLine($"tab {tab} shown: {string.Join(", ", rows.Where(t => t.gameObject.activeSelf).Select(t => t.name))}");
+                        r.AppendLine($"tab {tab} hidden: {string.Join(", ", rows.Where(t => !t.gameObject.activeSelf).Select(t => t.name))}");
+                        foreach (var s in panel.GetComponentsInChildren<Michsky.UI.Reach.SliderManager>())
+                            r.AppendLine($"slider {s.saveKey}: {s.mainSlider.value:0.00} in {s.mainSlider.minValue:0.0}-{s.mainSlider.maxValue:0.0}");
+                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, $"settings_{tab}.png"));
+                        yield return new WaitForSecondsRealtime(0.5f);
+                    }
+                menu.ClosePauseMenu();
+            }
+            r.AppendLine($"keys: inventory {Railbound.UI.PlayerKeys.ActionKeyLabel("Open Inventory", "none")}, interact {Railbound.UI.PlayerKeys.ActionKeyLabel("Interact", "none")}, map {Railbound.UI.PlayerKeys.Map}, seat {Railbound.UI.PlayerKeys.Seat}");
+
             File.WriteAllText(Path.Combine(dir, "audio.txt"), r.ToString());
             Debug.Log("[AudioProbe] DONE\n" + r);
         }

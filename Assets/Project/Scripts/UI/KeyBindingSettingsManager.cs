@@ -27,6 +27,7 @@ namespace Railbound.UI
             public int bindingIndex;
             public bool isSonarAction;
             public bool isHealAction;
+            public string keyPref;   // a single key saved under this name (map, seat)
             public ButtonManager buttonManager;
             public GameObject rowObject;
         }
@@ -150,6 +151,10 @@ namespace Railbound.UI
 
             if (layoutGroupTransform == null) return;
 
+            // the list saved in the map scene predates these: add them when missing
+            AddKeyEntry("Open Map", PlayerKeys.MapPref);
+            AddKeyEntry("Vehicle: Switch Seat", PlayerKeys.SeatPref);
+
             // Find all existing Settings Item (Binding) objects in layout
             List<GameObject> existingItems = new List<GameObject>();
             for (int i = 0; i < layoutGroupTransform.childCount; i++)
@@ -175,7 +180,7 @@ namespace Railbound.UI
                 }
                 else if (template != null)
                 {
-                    row = Instantiate(template, layoutGroupTransform);
+                    row = CloneRow(template);
                     row.name = $"Settings Item (Binding) - {entry.displayName}";
                 }
                 else
@@ -236,6 +241,32 @@ namespace Railbound.UI
             UpdateAllButtonLabels();
         }
 
+        // The Reach rows add their own Button when they are first enabled. A copy of a row that was already enabled carries that
+        // Button, and enabling the copy then threw: copy it switched off and drop the carried Buttons before it is enabled.
+        private GameObject CloneRow(GameObject source)
+        {
+            bool wasActive = source.activeSelf;
+            source.SetActive(false);
+            var row = Instantiate(source, layoutGroupTransform);
+            source.SetActive(wasActive);
+            if (Application.isPlaying)
+                foreach (var button in row.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+                    if (button.transition == UnityEngine.UI.Selectable.Transition.None) DestroyImmediate(button);
+            row.SetActive(true);
+            // new key rows go above the reset button
+            var reset = layoutGroupTransform.Find("Reset Keybindings Button");
+            if (reset != null) reset.SetAsLastSibling();
+            return row;
+        }
+
+        private void AddKeyEntry(string displayName, string keyPref)
+        {
+            if (!bindEntries.Exists(e => e.keyPref == keyPref))
+                bindEntries.Add(new KeyBindEntry { displayName = displayName, keyPref = keyPref });
+        }
+
+        private static KeyCode DefaultKey(string keyPref) => keyPref == PlayerKeys.MapPref ? KeyCode.M : KeyCode.C;
+
         private void SetupResetButton()
         {
             if (layoutGroupTransform == null) return;
@@ -246,7 +277,7 @@ namespace Railbound.UI
             var firstRow = layoutGroupTransform.Find("Settings Item (Binding)");
             if (firstRow != null)
             {
-                var resetRow = Instantiate(firstRow.gameObject, layoutGroupTransform);
+                var resetRow = CloneRow(firstRow.gameObject);
                 resetRow.name = "Reset Keybindings Button";
                 resetRow.transform.SetAsLastSibling();
 
@@ -292,7 +323,11 @@ namespace Railbound.UI
             {
                 if (entry.buttonManager == null) continue;
 
-                if (entry.isSonarAction)
+                if (!string.IsNullOrEmpty(entry.keyPref))
+                {
+                    entry.buttonManager.SetText(FormatKeyDisplay(PlayerPrefs.GetString(entry.keyPref, DefaultKey(entry.keyPref).ToString())));
+                }
+                else if (entry.isSonarAction)
                 {
                     string sonarKey = PlayerPrefs.GetString("Player_Sonar_Key", "I");
                     entry.buttonManager.SetText(FormatKeyDisplay(sonarKey));
@@ -334,7 +369,11 @@ namespace Railbound.UI
             _activeRebindEntry = entry;
             entry.buttonManager.SetText("<color=#FFD54F>PRESS ANY KEY...</color>");
 
-            if (entry.isSonarAction)
+            if (!string.IsNullOrEmpty(entry.keyPref))
+            {
+                _sonarRebindCoroutine = StartCoroutine(ListenForCustomKey(entry, entry.keyPref, DefaultKey(entry.keyPref), null));
+            }
+            else if (entry.isSonarAction)
             {
                 _sonarRebindCoroutine = StartCoroutine(ListenForCustomKey(entry, "Player_Sonar_Key", KeyCode.I, code =>
                 {
@@ -473,6 +512,8 @@ namespace Railbound.UI
 
             PlayerPrefs.DeleteKey("Player_Sonar_Key");
             PlayerPrefs.DeleteKey("Player_Heal_Key");
+            PlayerPrefs.DeleteKey(PlayerKeys.MapPref);
+            PlayerPrefs.DeleteKey(PlayerKeys.SeatPref);
             PlayerPrefs.Save();
 
             var playerSonar = FindFirstObjectByType<PlayerSonarSkill>();
