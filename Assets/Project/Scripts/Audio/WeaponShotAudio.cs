@@ -205,6 +205,8 @@ namespace Railbound.Audio
             s.minDistance = 4f;
             s.rolloffMode = AudioRolloffMode.Custom;
 
+            AudioRouter.Route(s);
+
             var lp = go.AddComponent<AudioLowPassFilter>();
             lp.cutoffFrequency = 22000f;
 

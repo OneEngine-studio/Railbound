@@ -47,6 +47,14 @@ namespace Railbound.BR
             Destroy(go, MaxLife + 1f);
         }
 
+        // The server only reports where the bullet ended. The surface is looked up here, so a hit on a body shows and sounds as one.
+        private static string SurfaceAt(Vector3 point)
+        {
+            foreach (var c in Physics.OverlapSphere(point, 0.15f, ~0, QueryTriggerInteraction.Collide))
+                if (c.CompareTag("Skin") || c.CompareTag("Bones") || c.CompareTag("Player") || c.CompareTag("Enemy")) return c.tag;
+            return "Untagged";
+        }
+
         private void Update()
         {
             life += Time.deltaTime;
@@ -56,7 +64,7 @@ namespace Railbound.BR
             {
                 transform.position = target;
                 if (impactFx != null && impactFx.Length > 0)
-                    SurfaceFX.InstantiateParticleFX(impactFx, "Untagged", target, impactRotation, null);
+                    SurfaceFX.InstantiateParticleFX(impactFx, SurfaceAt(target), target, impactRotation, null);
                 Destroy(gameObject);
                 return;
             }

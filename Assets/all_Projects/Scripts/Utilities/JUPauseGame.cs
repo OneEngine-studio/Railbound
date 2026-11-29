@@ -134,7 +134,9 @@ namespace JUTPS
                 return;
 
             IsPaused = !IsPaused;
-            Time.timeScale = IsPaused ? 0 : 1;
+            // a networked match cannot be paused: the menu still blocks the player's input (IsPaused), but time goes on
+            var net = Unity.Netcode.NetworkManager.Singleton;
+            if (net == null || !net.IsListening) Time.timeScale = IsPaused ? 0 : 1;
 
             if (Instance._slowmotionInstance)
                 Instance._slowmotionInstance.EnableSlowmotion = !IsPaused;

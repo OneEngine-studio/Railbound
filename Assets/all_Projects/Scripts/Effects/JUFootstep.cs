@@ -104,7 +104,7 @@ namespace JUTPS.FX
             }
             else if (!LeftFootsteped && CurrentTimeToLeftFootstep > MinTimeToPlayAudio)
             {
-                DoFootstep(LeftFoot, LeftFootCheck[0].tag);
+                DoFootstep(LeftFoot, Railbound.Audio.SurfaceProbe.TagFor(LeftFootCheck[0], LeftFootPosition));
                 CurrentTimeToLeftFootstep = 0;
                 LeftFootsteped = true;
             }
@@ -116,7 +116,7 @@ namespace JUTPS.FX
             }
             else if (!RightFootsteped && CurrentTimeToRightFootstep > MinTimeToPlayAudio)
             {
-                DoFootstep(RightFoot, RightFootCheck[0].tag);
+                DoFootstep(RightFoot, Railbound.Audio.SurfaceProbe.TagFor(RightFootCheck[0], RightFootPosition));
                 CurrentTimeToRightFootstep = 0;
                 RightFootsteped = true;
             }
