@@ -356,6 +356,10 @@ namespace JUTPS.CameraSystems
 			if (InvertVertical) VerticalAxis *= -1;
 			if (InvertHorizontal) HorizonalAxis *= -1;
 
+			// Railbound: the player's Camera Sensitivity and Reverse Look settings
+			VerticalAxis *= Railbound.UI.LookSettings.VerticalScale;
+			HorizonalAxis *= Railbound.UI.LookSettings.Sensitivity;
+
 			//Rotation X
 			rotxtarget -= (UseTimeScale ? Time.timeScale : 1) * GeneralVerticalSensibility * VerticalAxis * CurrentCameraState.RotationSensibility;
 			//Rotation Y

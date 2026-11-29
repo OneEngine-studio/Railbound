@@ -497,12 +497,8 @@ namespace Railbound.UI
         private void HandleInput()
         {
             if (JUPauseGame.IsPaused) return;
-            bool pressed = Input.GetKeyDown(mapKey);
-#if ENABLE_INPUT_SYSTEM
-            if (!pressed && UnityEngine.InputSystem.Keyboard.current != null && mapKey == KeyCode.M)
-                pressed = UnityEngine.InputSystem.Keyboard.current.mKey.wasPressedThisFrame;
-#endif
-            if (pressed) ToggleFullMap();
+            mapKey = Railbound.UI.PlayerKeys.Map;
+            if (Railbound.UI.PlayerKeys.Pressed(mapKey)) ToggleFullMap();
         }
 
         private float ViewYaw()

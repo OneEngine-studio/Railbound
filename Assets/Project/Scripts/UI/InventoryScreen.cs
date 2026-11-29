@@ -122,7 +122,7 @@ namespace Railbound.UI
 
             var kb = Keyboard.current;
             var pad = Gamepad.current;
-            bool toggle = (kb != null && kb.tabKey.wasPressedThisFrame) || (pad != null && pad.dpad.up.wasPressedThisFrame);
+            bool toggle = PlayerKeys.ActionKeyPressed("Open Inventory", Key.Tab) || (pad != null && pad.dpad.up.wasPressedThisFrame);
             if (toggle) { if (IsOpen) Close(); else if (canOpen) Open(); }
             if (IsOpen && !canOpen) Close();
 
@@ -456,7 +456,7 @@ namespace Railbound.UI
             Place(bar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(1920f, 56f), new Vector2(0f, 0f));
             bar.rectTransform.anchorMin = new Vector2(0f, 0f); bar.rectTransform.anchorMax = new Vector2(1f, 0f);
             bar.rectTransform.offsetMin = new Vector2(0f, 0f); bar.rectTransform.offsetMax = new Vector2(0f, 56f);
-            var hints = NewText("Hints", bar.transform, "<color=#FFFFFF>TAB</color>  CLOSE        <color=#FFFFFF>1 - 6</color>  EQUIP        <color=#FFFFFF>CLICK</color>  EQUIP        <color=#FFFFFF>WASD</color>  KEEP MOVING", 17, fontSemi, Dim, 5f, TextAlignmentOptions.Center);
+            var hints = NewText("Hints", bar.transform, "<color=#FFFFFF>" + PlayerKeys.ActionKeyLabel("Open Inventory", "TAB") + "</color>  CLOSE        <color=#FFFFFF>1 - 6</color>  EQUIP        <color=#FFFFFF>CLICK</color>  EQUIP        <color=#FFFFFF>WASD</color>  KEEP MOVING", 17, fontSemi, Dim, 5f, TextAlignmentOptions.Center);
             Stretch(hints.rectTransform);
         }
 
