@@ -127,6 +127,18 @@ namespace Railbound.Audio
             r.AppendLine($"fall from 4 m: landings {lands} -> {Railbound.Feel.MovementFeel.Landings}, jumps {Railbound.Feel.MovementFeel.Jumps}, alive {Me != null && !Me.GetComponent<JUHealth>().IsDead}");
             r.AppendLine($"movement clips: jump {Resources.Load<AudioClip>("Audio/Movement/Jump") != null}, land {Resources.Load<AudioClip>("Audio/Movement/Player_Land") != null}");
 
+            // the Sonniss clips: all present, the match loops audible, one-shots start
+            foreach (var clip in new[] { "ambience_meadow", "zone_hum", "zone_siren", "vehicle_explosion", "vehicle_debris", "car_door", "metal_hit", "melee_swing", "announcer_headshot", "announcer_objective" })
+                r.AppendLine($"sound {clip}: {GameSfx.Clips(clip).Length} clip(s)");
+            int started = GameSfx.Played;
+            GameSfx.PlayAt("vehicle_explosion", Me.transform.position + Vector3.forward * 20f, 1f, 300f);
+            GameSfx.Play2D("announcer_headshot");
+            var me = Me.GetComponent<JUCharacterController>();
+            me._DoPunch();
+            yield return new WaitForSecondsRealtime(1f);
+            r.AppendLine($"one-shots started {GameSfx.Played - started} (explosion, announcer, punch swing)");
+            r.AppendLine($"soundscape: ambience {MatchSoundscape.AmbienceNow:0.00}, zone hum {MatchSoundscape.HumNow:0.00}, sirens {MatchSoundscape.Sirens}");
+
             File.WriteAllText(Path.Combine(dir, "audio.txt"), r.ToString());
             Debug.Log("[AudioProbe] DONE\n" + r);
         }

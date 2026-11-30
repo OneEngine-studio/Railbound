@@ -116,6 +116,7 @@ namespace Railbound.UI
                 localKills++;
                 bool head = WasHeadshot(k.Victim);
                 ShowKillPopup(k.Victim, head, localKills);
+                if (head) Railbound.Audio.GameSfx.Play2D("announcer_headshot", 0.8f);
                 if (localKills == 3) Enqueue("KILLSTREAK", "3 KILLS", "Three operators down. Keep moving.", Tone.Streak, 3, 7);
                 else if (localKills == 5) Enqueue("UNSTOPPABLE", "5 KILLS", "Five eliminations this match.", Tone.Streak, 5, 7);
                 else if (localKills == 7) Enqueue("APEX PREDATOR", "7 KILLS", "Seven eliminations. Everyone left is hunting you.", Tone.Streak, 7, 7);

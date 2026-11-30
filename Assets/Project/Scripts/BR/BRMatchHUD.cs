@@ -104,7 +104,7 @@ namespace Railbound.BR
             matchEnded = true;
             winnerName = winner;
             localWon = localIsWinner;
-            if (localIsWinner) { localPlacement = 1; StartCoroutine(VictorySlowMotion()); }
+            if (localIsWinner) { localPlacement = 1; StartCoroutine(VictorySlowMotion()); Railbound.Audio.GameSfx.Play2D("announcer_objective", 0.9f); }
         }
 
         private IEnumerator EliminationSequence(BRKillInfo k)

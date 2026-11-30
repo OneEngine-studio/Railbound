@@ -68,6 +68,12 @@ namespace Railbound.Audio
             if (target != null) source.outputAudioMixerGroup = target;
         }
 
+        /// <summary>Routes a long looping effect (ambience, hum) to the SFX slider; <see cref="Route"/> would take it for music.</summary>
+        public static void RouteEffect(AudioSource source)
+        {
+            if (source != null && Load() && sfx != null) source.outputAudioMixerGroup = sfx;
+        }
+
         private void Update()
         {
             // the mixer ignores values set before the first frame

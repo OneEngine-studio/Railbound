@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Railbound.Audio
+{
+    /// <summary>
+    /// One-shot game sounds from Resources/Audio/Sonniss (see SOURCES.md there: those files may only exist in a private
+    /// repository). A missing clip is simply not played, so the game also builds without that folder.
+    /// </summary>
+    public static class GameSfx
+    {
+        private const string Folder = "Audio/Sonniss/";
+        private const int Voices = 12;
+
+        private static readonly Dictionary<string, AudioClip[]> cache = new Dictionary<string, AudioClip[]>();
+        private static readonly List<AudioSource> pool = new List<AudioSource>();
+        private static Transform root;
+        private static int next;
+
+        /// <summary>Test aid: how many sounds were started.</summary>
+        public static int Played { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset()
+        {
+            cache.Clear();
+            pool.Clear();
+            root = null;
+            next = 0;
+            Played = 0;
+        }
+
+        private static bool Silent => SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
+
+        /// <summary>The clip of that name, or the numbered variants (name_1, name_2, ...); empty when there is none.</summary>
+        public static AudioClip[] Clips(string name)
+        {
+            if (cache.TryGetValue(name, out var found)) return found;
+            var list = new List<AudioClip>();
+            var single = Resources.Load<AudioClip>(Folder + name);
+            if (single != null) list.Add(single);
+            for (int i = 1; ; i++)
+            {
+                var variant = Resources.Load<AudioClip>(Folder + name + "_" + i);
+                if (variant == null) break;
+                list.Add(variant);
+            }
+            return cache[name] = list.ToArray();
+        }
+
+        public static AudioClip Clip(string name)
+        {
+            var clips = Clips(name);
+            return clips.Length > 0 ? clips[Random.Range(0, clips.Length)] : null;
+        }
+
+        /// <summary>A sound heard by this player only (announcer, warnings).</summary>
+        public static bool Play2D(string name, float volume = 1f) => Start(Clip(name), Vector3.zero, volume, 0f, 1f);
+
+        /// <summary>A sound in the world, silent beyond <paramref name="range"/> metres.</summary>
+        public static bool PlayAt(string name, Vector3 position, float volume, float range) => Start(Clip(name), position, volume, 1f, range);
+
+        private static bool Start(AudioClip clip, Vector3 position, float volume, float spatial, float range)
+        {
+            if (clip == null || Silent) return false;
+            if (root == null)
+            {
+                var go = new GameObject("[Audio] Game Sfx");
+                Object.DontDestroyOnLoad(go);
+                root = go.transform;
+                pool.Clear();
+            }
+            if (pool.Count < Voices)
+            {
+                var go = new GameObject("SfxVoice " + pool.Count);
+                go.transform.SetParent(root, false);
+                var made = go.AddComponent<AudioSource>();
+                made.playOnAwake = false;
+                made.dopplerLevel = 0f;
+                made.rolloffMode = AudioRolloffMode.Linear;
+                AudioRouter.Route(made);
+                pool.Add(made);
+                next = pool.Count - 1;
+            }
+            var s = pool[next];
+            next = (next + 1) % Voices;
+            s.transform.position = position;
+            s.spatialBlend = spatial;
+            s.minDistance = Mathf.Max(1f, range * 0.08f);
+            s.maxDistance = Mathf.Max(2f, range);
+            s.volume = volume;
+            s.pitch = spatial > 0f ? Random.Range(0.95f, 1.05f) : 1f;
+            s.clip = clip;
+            s.Play();
+            Played++;
+            return true;
+        }
+    }
+}

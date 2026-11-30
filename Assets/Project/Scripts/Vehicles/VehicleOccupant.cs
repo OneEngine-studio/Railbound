@@ -72,6 +72,7 @@ namespace Railbound.Vehicles
             {
                 SeatedSince = Time.time;
                 EnterPose();
+                Railbound.Audio.GameSfx.PlayAt("car_door", vehicle.transform.position, 0.8f, 35f);
                 Debug.Log($"[Vehicle] {name} sits in {vehicle.name} seat {seat} ({vehicle.SeatDef(seat).Name}){(IsLocal ? " (local player)" : "")}.");
             }
             if (IsLocal) VehicleLocalPlayer.NotifySeated(this);
@@ -256,6 +257,7 @@ namespace Railbound.Vehicles
             Seat = -1;
             bool dead = health != null && health.IsDead;
             bool local = IsLocal;
+            if (vehicle != null && !dead) Railbound.Audio.GameSfx.PlayAt("car_door", vehicle.transform.position, 0.8f, 35f);
 
             if (cc != null)
             {

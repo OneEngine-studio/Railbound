@@ -281,8 +281,13 @@ namespace Railbound.Vehicles
             Vector3 center = transform.TransformPoint(localBounds.center);
             Fireball(center);
             Railbound.Feel.CameraFeel.Shake(center, 40f);
-            var clip = Resources.Load<AudioClip>("NWH Vehicle Physics 2/Defaults/Sound/Crash");
-            if (clip != null) Boom(center, clip);
+            if (Railbound.Audio.GameSfx.PlayAt("vehicle_explosion", center, 1f, 300f))
+                Railbound.Audio.GameSfx.PlayAt("vehicle_debris", center, 0.8f, 120f);
+            else
+            {
+                var clip = Resources.Load<AudioClip>("NWH Vehicle Physics 2/Defaults/Sound/Crash");   // a build without the sound folder
+                if (clip != null) Boom(center, clip);
+            }
 
             // burnt out: every surface near black
             var block = new MaterialPropertyBlock();
@@ -407,6 +412,7 @@ namespace Railbound.Vehicles
             if (bullet == null || col == null || col.collider == null) return;
             var v = col.collider.GetComponentInParent<RailboundVehicle>();
             if (v == null) return;
+            Railbound.Audio.GameSfx.PlayAt("metal_hit", col.contactCount > 0 ? col.GetContact(0).point : bullet.transform.position, 0.7f, 60f);
             var owner = bullet.GetOwner();
             if (owner == bullet.gameObject) owner = null;
             v.ReportDamage(bullet.BulletDamage, owner, RailboundVehicle.DamageCause.Bullet);

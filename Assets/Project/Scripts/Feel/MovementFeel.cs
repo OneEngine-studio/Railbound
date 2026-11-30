@@ -149,6 +149,12 @@ namespace Railbound.Feel
             {
                 if (tracks.Exists(t => t.character == c)) continue;
                 var source = c.GetComponent<AudioSource>();
+                var swinger = c;   // punches this machine starts (its own player and, offline, any character)
+                c.AnimatorTriggerSet += trigger =>
+                {
+                    if (swinger != null && trigger == swinger.AnimatorParameters.Punch)
+                        GameSfx.PlayAt("melee_swing", swinger.transform.position + Vector3.up, 0.7f, 25f);
+                };
                 tracks.Add(new Track { character = c, body = source, baseVolume = source != null ? source.volume : 1f, last = c.transform.position });
             }
         }

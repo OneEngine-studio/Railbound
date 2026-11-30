@@ -55,6 +55,13 @@ namespace Railbound.BR
             return "Untagged";
         }
 
+        private static bool HitVehicle(Vector3 point)
+        {
+            foreach (var c in Physics.OverlapSphere(point, 0.15f, ~0, QueryTriggerInteraction.Ignore))
+                if (c.GetComponentInParent<Railbound.Vehicles.RailboundVehicle>() != null) return true;
+            return false;
+        }
+
         private void Update()
         {
             life += Time.deltaTime;
@@ -65,6 +72,7 @@ namespace Railbound.BR
                 transform.position = target;
                 if (impactFx != null && impactFx.Length > 0)
                     SurfaceFX.InstantiateParticleFX(impactFx, SurfaceAt(target), target, impactRotation, null);
+                if (impactFx != null && HitVehicle(target)) Railbound.Audio.GameSfx.PlayAt("metal_hit", target, 0.7f, 60f);
                 Destroy(gameObject);
                 return;
             }
