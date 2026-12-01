@@ -15,6 +15,7 @@ namespace Railbound.UI
     ///    ring the size of its spread. Red over a living character. Hidden without a gun, in a vehicle, dead or in the inventory.
     ///  * Hit markers: the local player's bullets landing on a character (the stock hit check), a white X for a body hit and a
     ///    larger gold X for the head. The kill is MatchEventHUD's red X, shown when the server confirms it.
+    ///  * Reload ring round the crosshair, filling with the reload animation up to the moment the magazine goes in.
     /// </summary>
     public sealed class CombatCrosshair : MonoBehaviour
     {
@@ -35,6 +36,9 @@ namespace Railbound.UI
         public static string StyleNow => Instance != null ? Instance.style.ToString() : "-";
         public static int BodyMarkers { get; private set; }
         public static int HeadMarkers { get; private set; }
+        /// <summary>Test aid: the reload ring's fill (0..1) and whether it shows.</summary>
+        public static float ReloadNow => Instance != null && Instance.reloadImage != null ? Instance.reloadImage.fillAmount : 0f;
+        public static bool ReloadShown => Instance != null && Instance.reloadGroup != null && Instance.reloadGroup.alpha > 0.5f;
 
         private enum Style { Bars, Dot, Ring }
 
@@ -42,7 +46,9 @@ namespace Railbound.UI
         private RectTransform root, ring;
         private readonly RectTransform[] bars = new RectTransform[4];
         private readonly Image[] barImages = new Image[4];
-        private Image dot, ringImage;
+        private Image dot, ringImage, reloadImage, reloadTrack;
+        private CanvasGroup reloadGroup;
+        private float reloadStart = -1f, reloadShown;
         private RectTransform marker;
         private readonly Image[] markerArms = new Image[4];
         private CanvasGroup markerGroup;
@@ -142,6 +148,8 @@ namespace Railbound.UI
             ring.sizeDelta = new Vector2(ringSize, ringSize);
             ringImage.color = c;
 
+            UpdateReload(pc, show);
+
             // the hit marker: snaps in a little large, settles, fades
             float age = (Time.unscaledTime - markerBorn) / MarkerSeconds;
             if (age >= 0f && age < 1f)
@@ -152,6 +160,42 @@ namespace Railbound.UI
                 foreach (var arm in markerArms) arm.color = markerHead ? Head : Color.white;
             }
             else markerGroup.alpha = 0f;
+        }
+
+        private const float ReloadGuessSeconds = 2f;   // until the animation is found
+
+        // the reload ring fills as the reload animation reaches the moment the magazine goes in (its animation event)
+        private void UpdateReload(JUCharacterController pc, bool crosshairShown)
+        {
+            bool reloading = pc != null && pc.IsReloading && crosshairShown;
+            if (reloading && reloadStart < 0f) reloadStart = Time.time;
+            if (!reloading) reloadStart = -1f;
+            float progress = reloading ? AnimationProgress(pc.GetComponent<Animator>()) : 1f;
+            if (reloading && progress < 0f) progress = Mathf.Clamp01((Time.time - reloadStart) / ReloadGuessSeconds);
+            reloadShown = reloading ? Mathf.Max(reloadShown, progress) : 0f;   // never runs backwards
+            reloadImage.fillAmount = reloadShown;
+            reloadGroup.alpha = Mathf.MoveTowards(reloadGroup.alpha, reloading ? 1f : 0f, Time.unscaledDeltaTime * 8f);
+            float size = Mathf.Max(44f, gap * 2f + 30f);
+            reloadImage.rectTransform.sizeDelta = reloadTrack.rectTransform.sizeDelta = new Vector2(size, size);
+        }
+
+        private static float AnimationProgress(Animator anim)
+        {
+            if (anim == null) return -1f;
+            for (int layer = 0; layer < anim.layerCount; layer++)
+            {
+                foreach (var info in anim.GetCurrentAnimatorClipInfo(layer))
+                {
+                    var clip = info.clip;
+                    if (clip == null || clip.name.IndexOf("reload", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    float end = 1f;
+                    foreach (var e in clip.events)
+                        if (e.functionName.StartsWith("reload", System.StringComparison.OrdinalIgnoreCase) && clip.length > 0f) { end = Mathf.Clamp(e.time / clip.length, 0.05f, 1f); break; }
+                    float t = anim.GetCurrentAnimatorStateInfo(layer).normalizedTime % 1f;
+                    return Mathf.Clamp01(t / end);
+                }
+            }
+            return -1f;
         }
 
         private static bool OnEnemy(JUCharacterController pc)
@@ -211,6 +255,16 @@ namespace Railbound.UI
             outline.effectDistance = new Vector2(1f, 1f);
             ring = Rect("Ring", root, new Vector2(40f, 40f));
             ringImage = Img(ring, ringSprite ??= MakeRing(), White);
+
+            var reload = Rect("Reload", canvasGo.transform, Vector2.zero);
+            reloadGroup = reload.gameObject.AddComponent<CanvasGroup>();
+            reloadGroup.alpha = 0f; reloadGroup.blocksRaycasts = false;
+            reloadTrack = Img(Rect("Track", reload, new Vector2(44f, 44f)), ringSprite, new Color(1f, 1f, 1f, 0.18f));
+            reloadImage = Img(Rect("Fill", reload, new Vector2(44f, 44f)), ringSprite, White);
+            reloadImage.type = Image.Type.Filled;
+            reloadImage.fillMethod = Image.FillMethod.Radial360;
+            reloadImage.fillOrigin = (int)Image.Origin360.Top;
+            reloadImage.fillClockwise = true;
 
             marker = Rect("HitMarker", canvasGo.transform, Vector2.zero);
             markerGroup = marker.gameObject.AddComponent<CanvasGroup>();

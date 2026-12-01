@@ -95,6 +95,26 @@ namespace Railbound.UI
             }
             yield return Shot("P226_moving");
 
+            // a reload: the ring every 0.25 s until the magazine is in
+            if (held != null)
+            {
+                held.BulletsAmounts = 1;
+                held.TotalBullets = Mathf.Max(held.TotalBullets, held.BulletsPerMagazine * 2);
+                pc._ReloadWeaponRightHandWeapon();
+                string fills = "";
+                float rt = 0f;
+                int shots = 0;
+                while (rt < 5f)
+                {
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    rt += 0.25f;
+                    fills += $" {rt:0.00}s:{(CombatCrosshair.ReloadShown ? CombatCrosshair.ReloadNow.ToString("0.00") : "-")}";
+                    if (shots < 2 && CombatCrosshair.ReloadShown && CombatCrosshair.ReloadNow > (shots == 0 ? 0.2f : 0.6f)) yield return Shot("reload_" + shots++);
+                    if (!pc.IsReloading) break;
+                }
+                r.AppendLine($"reload ring:{fills} | magazine {held.BulletsAmounts}/{held.BulletsPerMagazine}");
+            }
+
             // real hits on the nearest bot: a bullet at the chest, then at the head
             JUHealth bot = null; float bd = float.MaxValue;
             foreach (var b in FindObjectsByType<BR.BRNetBot>(FindObjectsSortMode.None))
