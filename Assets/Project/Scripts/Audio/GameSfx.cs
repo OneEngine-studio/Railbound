@@ -79,7 +79,13 @@ namespace Railbound.Audio
         public static bool Play2D(string name, float volume = 1f) => Note(name, Start(Clip(name), Vector3.zero, volume, 0f, 1f));
 
         /// <summary>A sound in the world, silent beyond <paramref name="range"/> metres.</summary>
-        public static bool PlayAt(string name, Vector3 position, float volume, float range) => Note(name, Start(Clip(name), position, volume, 1f, range));
+        public static bool PlayAt(string name, Vector3 position, float volume, float range)
+        {
+            // out of earshot: no voice spent on it (it would only cut off a sound that can be heard)
+            var listener = Camera.main;
+            if (listener != null && (listener.transform.position - position).sqrMagnitude > range * range) return false;
+            return Note(name, Start(Clip(name), position, volume, 1f, range));
+        }
 
         private static bool Note(string name, bool started)
         {
