@@ -56,7 +56,7 @@ namespace Railbound.UI
         private bool markerHead;
         private Style style;
         private Vector3 lastPos;
-        private static Sprite pixel, ringSprite;
+        private static Sprite pixel, ringSprite, thickRing;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -172,9 +172,11 @@ namespace Railbound.UI
             if (!reloading) reloadStart = -1f;
             float progress = reloading ? AnimationProgress(pc.GetComponent<Animator>()) : 1f;
             if (reloading && progress < 0f) progress = Mathf.Clamp01((Time.time - reloadStart) / ReloadGuessSeconds);
-            reloadShown = reloading ? Mathf.Max(reloadShown, progress) : 0f;   // never runs backwards
+            // never runs backwards; when the magazine is in, it shows full and fades
+            if (reloading) reloadShown = Mathf.Max(reloadShown, progress);
+            else if (reloadShown > 0f) { reloadShown = 1f; if (reloadGroup.alpha <= 0.01f) reloadShown = 0f; }
             reloadImage.fillAmount = reloadShown;
-            reloadGroup.alpha = Mathf.MoveTowards(reloadGroup.alpha, reloading ? 1f : 0f, Time.unscaledDeltaTime * 8f);
+            reloadGroup.alpha = Mathf.MoveTowards(reloadGroup.alpha, reloading ? 1f : 0f, Time.unscaledDeltaTime * (reloading ? 8f : 4f));
             float size = Mathf.Max(44f, gap * 2f + 30f);
             reloadImage.rectTransform.sizeDelta = reloadTrack.rectTransform.sizeDelta = new Vector2(size, size);
         }
@@ -259,8 +261,9 @@ namespace Railbound.UI
             var reload = Rect("Reload", canvasGo.transform, Vector2.zero);
             reloadGroup = reload.gameObject.AddComponent<CanvasGroup>();
             reloadGroup.alpha = 0f; reloadGroup.blocksRaycasts = false;
-            reloadTrack = Img(Rect("Track", reload, new Vector2(44f, 44f)), ringSprite, new Color(1f, 1f, 1f, 0.18f));
-            reloadImage = Img(Rect("Fill", reload, new Vector2(44f, 44f)), ringSprite, White);
+            thickRing ??= MakeRing(6f);
+            reloadTrack = Img(Rect("Track", reload, new Vector2(44f, 44f)), thickRing, new Color(0f, 0f, 0f, 0.4f));
+            reloadImage = Img(Rect("Fill", reload, new Vector2(44f, 44f)), thickRing, White);
             reloadImage.type = Image.Type.Filled;
             reloadImage.fillMethod = Image.FillMethod.Radial360;
             reloadImage.fillOrigin = (int)Image.Origin360.Top;
@@ -312,12 +315,12 @@ namespace Railbound.UI
             return Sprite.Create(t, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
         }
 
-        private static Sprite MakeRing()
+        private static Sprite MakeRing(float width = 1.6f)
         {
             const int n = 128;
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             var px = new Color[n * n];
-            float r = n * 0.5f - 2f, w = 1.6f;
+            float r = n * 0.5f - 2f - width * 0.5f, w = width;
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
