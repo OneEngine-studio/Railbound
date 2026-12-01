@@ -135,6 +135,8 @@ namespace Railbound.UI
             bars[2].anchoredPosition = new Vector2(-gap - BarLength * 0.5f, 0f);
             bars[3].anchoredPosition = new Vector2(gap + BarLength * 0.5f, 0f);
             dot.color = c;
+            float dotSize = style == Style.Dot ? 4f : 2f;   // the sniper's only mark: big enough to find against the sky
+            dot.rectTransform.sizeDelta = new Vector2(dotSize, dotSize);
             ring.gameObject.SetActive(style == Style.Ring);
             float ringSize = Mathf.Max(24f, gap * 2f + 18f);
             ring.sizeDelta = new Vector2(ringSize, ringSize);
@@ -204,6 +206,9 @@ namespace Railbound.UI
                 barImages[i] = Img(bars[i], pixel ??= MakePixel(), White);
             }
             dot = Img(Rect("Dot", root, new Vector2(2f, 2f)), pixel, White);
+            var outline = dot.gameObject.AddComponent<Outline>();   // a dark rim all round, so the dot reads on any background
+            outline.effectColor = Shadow;
+            outline.effectDistance = new Vector2(1f, 1f);
             ring = Rect("Ring", root, new Vector2(40f, 40f));
             ringImage = Img(ring, ringSprite ??= MakeRing(), White);
 
