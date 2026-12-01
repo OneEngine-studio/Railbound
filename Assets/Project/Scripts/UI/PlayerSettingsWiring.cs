@@ -90,17 +90,22 @@ namespace Railbound.UI
             if (header == null || selector == null || slider == null || toggle == null) return;
             int at = toggle.GetSiblingIndex() + 1;
 
-            Place(Copy(header, "Crosshair Header", "CROSSHAIR", null), ref at);
-            Place(Copy(selector, "Crosshair Colour", "CROSSHAIR COLOUR", row => Selector(row, CrosshairSettings.ColorKey, CrosshairSettings.ColorNames, 0)), ref at);
-            Place(Copy(selector, "Crosshair Size", "CROSSHAIR SIZE", row => Selector(row, CrosshairSettings.SizeKey, CrosshairSettings.SizeNames, 1)), ref at);
-            Place(Copy(slider, "Crosshair Opacity", "CROSSHAIR OPACITY", row => Slider(row, CrosshairSettings.OpacityKey, 0.3f, 1f, 0.92f)), ref at);
-            Place(Copy(toggle, "Crosshair Dot", "CENTRE DOT", row => Switch(row, CrosshairSettings.DotKey, true)), ref at);
-            Place(Copy(toggle, "Damage Numbers", "DAMAGE NUMBERS", row => Switch(row, CrosshairSettings.NumbersKey, false)), ref at);
+            Place(Copy(header, "Crosshair Header", "CROSSHAIR", null, null), ref at);
+            Place(Copy(selector, "Crosshair Colour", "CROSSHAIR COLOUR", "The colour of the crosshair. It still turns red over an enemy.",
+                row => Selector(row, CrosshairSettings.ColorKey, CrosshairSettings.ColorNames, 0)), ref at);
+            Place(Copy(selector, "Crosshair Size", "CROSSHAIR SIZE", "How large the crosshair is drawn.",
+                row => Selector(row, CrosshairSettings.SizeKey, CrosshairSettings.SizeNames, 1)), ref at);
+            Place(Copy(slider, "Crosshair Opacity", "CROSSHAIR OPACITY", "How solid the crosshair is, from faint to fully opaque.",
+                row => Slider(row, CrosshairSettings.OpacityKey, 0.3f, 1f, 0.92f)), ref at);
+            Place(Copy(toggle, "Crosshair Dot", "CENTRE DOT", "A dot at the centre of the crosshair. The sniper always shows it.",
+                row => Switch(row, CrosshairSettings.DotKey, true)), ref at);
+            Place(Copy(toggle, "Damage Numbers", "DAMAGE NUMBERS", "Show how much damage each of your hits does, where it lands. Gold for a headshot.",
+                row => Switch(row, CrosshairSettings.NumbersKey, false)), ref at);
         }
 
         private static void Place(Transform row, ref int at) { if (row != null) row.SetSiblingIndex(at++); }
 
-        private static Transform Copy(Transform source, string name, string label, System.Action<Transform> setup)
+        private static Transform Copy(Transform source, string name, string label, string description, System.Action<Transform> setup)
         {
             bool was = source.gameObject.activeSelf;
             source.gameObject.SetActive(false);
@@ -113,6 +118,9 @@ namespace Railbound.UI
             var text = row.Find("Text");
             var tmp = text != null ? text.GetComponent<TMPro.TextMeshProUGUI>() : row.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
             if (tmp != null) tmp.text = label;
+            foreach (var d in row.GetComponentsInChildren<SettingsDescription>(true))   // the hover panel: this row's own words
+                if (description != null) d.SetContent(System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(label.ToLowerInvariant()), description);
+                else Object.Destroy(d);
             setup?.Invoke(row);
             row.gameObject.SetActive(true);
             return row;

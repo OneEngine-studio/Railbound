@@ -177,6 +177,13 @@ namespace Railbound.UI
                     r.AppendLine("controls page, first rows: " + string.Join(", ", rows));
                     var selectors = panel.GetComponentsInChildren<Michsky.UI.Reach.HorizontalSelector>().Where(h => h.saveKey.StartsWith("Crosshair")).Select(h => h.saveKey + "=" + h.label.text);
                     r.AppendLine("crosshair selectors: " + string.Join(", ", selectors));
+                    // hovering a new row shows its own description
+                    var hover = panel.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Damage Numbers");
+                    var element = hover != null ? hover.GetComponentInChildren<Michsky.UI.Reach.SettingsElement>() : null;
+                    if (element != null) element.onHover.Invoke();
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    var described = FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None).Where(t => t.text.Contains("damage each of your hits")).Select(t => t.name).FirstOrDefault();
+                    r.AppendLine($"hover on Damage Numbers: description shown = {described != null}");
                     yield return new WaitForEndOfFrame();
                     ScreenCapture.CaptureScreenshot(Path.Combine(dir, "settings_controls.png"));
                     yield return new WaitForSecondsRealtime(0.5f);
