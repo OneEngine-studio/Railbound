@@ -109,7 +109,7 @@ namespace Railbound.UI
                     yield return new WaitForSecondsRealtime(0.25f);
                     rt += 0.25f;
                     fills += $" {rt:0.00}s:{(CombatCrosshair.ReloadShown ? CombatCrosshair.ReloadNow.ToString("0.00") : "-")}";
-                    if (shots < 2 && CombatCrosshair.ReloadShown && CombatCrosshair.ReloadNow > (shots == 0 ? 0.2f : 0.6f)) yield return Shot("reload_" + shots++);
+                    if (shots < 2 && CombatCrosshair.ReloadShown && CombatCrosshair.ReloadNow > (shots == 0 ? 0.25f : 0.55f)) yield return Shot("reload_" + shots++);
                     if (!pc.IsReloading) break;
                 }
                 r.AppendLine($"reload ring:{fills} | magazine {held.BulletsAmounts}/{held.BulletsPerMagazine}");
@@ -143,6 +143,53 @@ namespace Railbound.UI
                 }
             }
             else r.AppendLine("hits: no bot or gun");
+
+            // the kill feed: a real kill of a bot by this player (the server decides and sends weapon and headshot), then sample rows
+            JUHealth target = null; bd = float.MaxValue;
+            foreach (var b in FindObjectsByType<BR.BRNetBot>(FindObjectsSortMode.None))
+            {
+                var h = b.GetComponent<JUHealth>();
+                if (h == null || h.IsDead) continue;
+                float d = Vector3.Distance(b.transform.position, pc.transform.position);
+                if (d < bd) { bd = d; target = h; }
+            }
+            BR.BRKillInfo? seen = null;
+            System.Action<BR.BRKillInfo> watch = k => { if (k.KillerIsLocal) seen = k; };
+            BR.BRMatchCoordinator.KillOccurred += watch;
+            if (target != null && held != null)
+            {
+                var anim = target.GetComponent<Animator>();
+                var headBone = anim != null ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+                for (int i = 0; i < 12 && !target.IsDead && seen == null; i++)
+                {
+                    Vector3 aim = headBone != null ? headBone.position : target.transform.position + Vector3.up * 1.65f;
+                    Vector3 from = aim + target.transform.forward * 2f;
+                    var shot = Instantiate(held.BulletPrefab, from, Quaternion.LookRotation(aim - from));
+                    var bullet = shot.GetComponent<JUTPS.WeaponSystem.Bullet>();
+                    if (bullet != null) { bullet.BulletVelocity = Mathf.Max(bullet.BulletVelocity, 150f); bullet.SetOwner(pc.gameObject); }
+                    yield return new WaitForSecondsRealtime(0.4f);
+                }
+                float kw = 0f;
+                while (seen == null && kw < 3f) { kw += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
+            }
+            BR.BRMatchCoordinator.KillOccurred -= watch;
+            r.AppendLine(seen.HasValue ? $"real kill: {seen.Value.Killer} > {seen.Value.Victim}, weapon '{seen.Value.Weapon}', headshot {seen.Value.Headshot}" : "real kill: none reported");
+            foreach (var row in new[] {
+                new BR.BRKillInfo { Killer = "Raven", Victim = "Ghost", Weapon = "m82", Headshot = true },
+                new BR.BRKillInfo { Killer = "Ghost", Victim = "Nova", Weapon = "ump" },
+                new BR.BRKillInfo { Killer = "Nova", Victim = "Blaze", Weapon = "vehicle" },
+                new BR.BRKillInfo { Killer = "THE STORM", Victim = "Echo", Weapon = "" },
+                new BR.BRKillInfo { Killer = "Raven", Victim = "Wolf", Weapon = "benelli" } })
+            { BR.BRMatchHUD.TestFeedRow(row); yield return new WaitForSecondsRealtime(0.15f); }
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return new WaitForEndOfFrame();
+            var full = ScreenCapture.CaptureScreenshotAsTexture();
+            int fw = full.width * 30 / 100, fh = full.height * 36 / 100;
+            var feedCrop = new Texture2D(fw, fh, TextureFormat.RGB24, false);
+            feedCrop.SetPixels(full.GetPixels(full.width - fw, full.height - fh, fw, fh));
+            feedCrop.Apply();
+            File.WriteAllBytes(Path.Combine(dir, "killfeed.png"), feedCrop.EncodeToPNG());
+            Destroy(full); Destroy(feedCrop);
 
             File.WriteAllText(Path.Combine(dir, "combathud.txt"), r.ToString());
             Debug.Log("[CombatHud] DONE\n" + r);

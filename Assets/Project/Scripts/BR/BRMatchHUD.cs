@@ -193,15 +193,66 @@ namespace Railbound.BR
             var edge = NewImage("Edge", row, px, mine ? Color.white : Faint); var er = edge.rectTransform;
             er.anchorMin = new Vector2(1f, 0f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(1f, 0.5f); er.sizeDelta = new Vector2(3f, 0f);
 
+            // KILLER  [weapon]  HEAD  VICTIM, right aligned: the victim at the edge, what killed it beside the name
             string killer = k.Killer.ToUpperInvariant(), victim = k.Victim.ToUpperInvariant();
-            string kc = k.KillerIsLocal ? "#FFFFFF" : "#D8D8D8", vc = k.VictimIsLocal ? "#FFFFFF" : "#A8A8A8";
-            var t = NewText("Text", row, "<color=" + kc + ">" + killer + "</color>   <color=#777777>></color>   <color=" + vc + ">" + victim + "</color>", 19, fontSemi, Color.white, 3f, TextAlignmentOptions.Right);
-            t.richText = true;
-            var tr = t.rectTransform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = new Vector2(10f, 0f); tr.offsetMax = new Vector2(-14f, 0f);
+            bool storm = k.Killer == "THE STORM" || k.Killer == "ENVIRONMENT";
+            Color kc = k.KillerIsLocal ? Color.white : new Color(0.85f, 0.85f, 0.85f), vc = k.VictimIsLocal ? Color.white : new Color(0.66f, 0.66f, 0.66f);
+            var line = new GameObject("Line", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
+            line.SetParent(row, false);
+            line.anchorMin = Vector2.zero; line.anchorMax = Vector2.one; line.offsetMin = new Vector2(10f, 0f); line.offsetMax = new Vector2(-14f, 0f);
+            var layout = line.GetComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleRight; layout.spacing = 10f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+            FeedText(line, storm ? killer : killer, storm ? Dim : kc);
+            var icon = storm ? null : FeedIcon(k.Weapon);
+            if (icon != null)
+            {
+                var img = NewImage("Weapon", line, icon, new Color(1f, 1f, 1f, 0.9f));
+                img.preserveAspect = true;
+                var le = img.gameObject.AddComponent<LayoutElement>();
+                float aspect = icon.rect.height > 0f ? icon.rect.width / icon.rect.height : 2f;
+                le.preferredHeight = 20f; le.preferredWidth = Mathf.Clamp(20f * aspect, 20f, 70f);
+            }
+            else FeedText(line, storm ? "" : FeedWeaponLabel(k.Weapon), Faint, 15f);
+            if (k.Headshot) FeedText(line, "HEAD", HeadGold, 15f);
+            FeedText(line, victim, vc);
 
             feed.Insert(0, new FeedRow { Rect = row, Group = row.GetComponent<CanvasGroup>(), Born = Time.unscaledTime });
             while (feed.Count > FeedMax) { Destroy(feed[feed.Count - 1].Rect.gameObject); feed.RemoveAt(feed.Count - 1); }
         }
+
+        private static readonly Color HeadGold = new Color(1f, 0.8f, 0.25f, 1f);
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> feedIcons = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        private void FeedText(Transform parent, string text, Color color, float size = 19f)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            var t = NewText("T", parent, text, size, fontSemi, color, 3f, TextAlignmentOptions.Right);
+            var fit = t.gameObject.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        private static string FeedWeaponLabel(string weapon)
+        {
+            if (weapon == "vehicle") return "VEHICLE";
+            return string.IsNullOrEmpty(weapon) ? ">" : Railbound.Gameplay.WeaponIds.Display(weapon);
+        }
+
+        // the weapon's own icon (the one its inventory card shows), from any copy of that weapon in the match
+        private static Sprite FeedIcon(string weapon)
+        {
+            if (string.IsNullOrEmpty(weapon) || weapon == "vehicle") return null;
+            if (feedIcons.TryGetValue(weapon, out var known) && known != null) return known;
+            foreach (var item in FindObjectsByType<JUTPS.ItemSystem.JUHoldableItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (item != null && item.ItemIcon != null && Railbound.Gameplay.WeaponIds.FromItemName(item.ItemName) == weapon)
+                    return feedIcons[weapon] = item.ItemIcon;
+            return null;
+        }
+
+        /// <summary>Test aid: a row as the feed would add it.</summary>
+        public static void TestFeedRow(BRKillInfo k) { var hud = FindFirstObjectByType<BRMatchHUD>(); if (hud != null) hud.AddFeedRow(k); }
 
         private void UpdateFeed()
         {

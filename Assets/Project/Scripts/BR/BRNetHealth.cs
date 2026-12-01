@@ -248,12 +248,14 @@ namespace Railbound.BR
                 attackerId = attackerObject.NetworkObjectId;
 
             // and with what: the weapon in the shooter's hand (weapon mastery is paid for the weapon that got the kill)
-            string weapon = attacker != null ? Railbound.Gameplay.WeaponIds.HeldBy(attacker.GetComponent<JUTPS.JUCharacterController>()) : "";
-            ReportDamageServerRpc(Mathf.Min(damage, MaxDamagePerReport), attackerId, new Unity.Collections.FixedString32Bytes(weapon));
+            var attackerCharacter = attacker != null ? attacker.GetComponent<JUTPS.JUCharacterController>() : null;
+            string weapon = attackerCharacter != null && attackerCharacter.IsDriving ? "vehicle" : attacker != null ? Railbound.Gameplay.WeaponIds.HeldBy(attackerCharacter) : "";
+            bool head = health.LastHitWasHead && Time.time - health.LastHitTime < 0.2f;
+            ReportDamageServerRpc(Mathf.Min(damage, MaxDamagePerReport), attackerId, new Unity.Collections.FixedString32Bytes(weapon), head);
         }
 
         [ServerRpc(RequireOwnership = false)]
-        private void ReportDamageServerRpc(float damage, ulong attackerId, Unity.Collections.FixedString32Bytes weapon, ServerRpcParams rpcParams = default)
+        private void ReportDamageServerRpc(float damage, ulong attackerId, Unity.Collections.FixedString32Bytes weapon, bool head, ServerRpcParams rpcParams = default)
         {
             if (health == null || health.IsDead) return;
 
@@ -265,7 +267,9 @@ namespace Railbound.BR
 
             JUHealth.PendingAttacker = attacker;
             // only a known weapon id is kept (Nakama ignores anything else anyway)
-            string weaponId = Railbound.Gameplay.WeaponIds.IsKnown(weapon.ToString()) ? weapon.ToString() : "";
+            string weaponId = Railbound.Gameplay.WeaponIds.IsKnown(weapon.ToString()) || weapon.ToString() == "vehicle" ? weapon.ToString() : "";
+            health.LastHitWasHead = head && attacker != null;
+            health.LastHitTime = Time.time;
             JUHealth.PendingAttackWeapon = attacker != null ? weaponId : "";
             health.DoDamage(Mathf.Clamp(damage, 0f, MaxDamagePerReport));
             JUHealth.PendingAttacker = null;
