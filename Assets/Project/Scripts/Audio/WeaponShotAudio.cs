@@ -97,6 +97,7 @@ namespace Railbound.Audio
             if (ps == null) return;
 
             float t = Mathf.Clamp01(distance / range);
+            clip = ShotClip(weaponName, t) ?? clip;
 
             // Distance muffling: sharp crack lost over distance
             float cutoff = Mathf.Lerp(22000f, 1700f, Mathf.Pow(t, 0.6f));
@@ -132,6 +133,26 @@ namespace Railbound.Audio
         }
 
         // ------------------------------------------------------------------ helpers
+
+        private const float DistantFrom = 0.4f;   // of the weapon's range
+
+        /// <summary>The weapon's own shot (or, far off, the distant one) from Resources/Audio; null keeps the prefab's clip.</summary>
+        private static AudioClip ShotClip(string weaponName, float t)
+        {
+            if (t >= DistantFrom)
+            {
+                var far = GameSfx.Clip("gun_distant");
+                if (far != null) return far;
+            }
+            switch (weaponName)
+            {
+                case "P226": case "P226 Dual": return GameSfx.Clip("gun_pistol");
+                case "UMP": return GameSfx.Clip("gun_smg");
+                case "Benelli M4": return GameSfx.Clip("gun_shotgun");
+                case "M82": return GameSfx.Clip("gun_sniper");
+                default: return null;
+            }
+        }
 
         private static Transform GetListenerTransform()
         {

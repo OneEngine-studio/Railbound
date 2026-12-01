@@ -31,6 +31,20 @@ namespace Railbound.Audio
             Played = 0;
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void HookExplosions()
+        {
+            JUTPS.PhysicsScripts.Explosion.Exploded -= OnExplosion;
+            JUTPS.PhysicsScripts.Explosion.Exploded += OnExplosion;
+        }
+
+        private static void OnExplosion(JUTPS.PhysicsScripts.Explosion e)
+        {
+            if (e == null) return;
+            PlayAt("explosion_grenade", e.transform.position, 1f, 280f);
+            Railbound.Feel.CameraFeel.Shake(e.transform.position, 30f);
+        }
+
         private static bool Silent => SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
 
         /// <summary>The clip of that name, or the numbered variants (name_1, name_2, ...); empty when there is none.</summary>

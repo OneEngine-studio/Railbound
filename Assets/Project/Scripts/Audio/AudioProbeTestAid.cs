@@ -162,6 +162,18 @@ namespace Railbound.Audio
             yield return new WaitForSecondsRealtime(0.8f);
             r.AppendLine($"flyby: {flybys} -> {Railbound.Feel.CameraFeel.Flybys}");
 
+            // the CC0 clips: present, and in use by the guns, the footsteps and the voices
+            foreach (var clip in new[] { "gun_pistol", "gun_smg", "gun_shotgun", "gun_sniper", "gun_distant", "bullet_whiz", "step_grass", "step_stone", "hurt", "death", "grenade_pin", "explosion_grenade" })
+                r.AppendLine($"cc0 {clip}: {GameSfx.Clips(clip).Length} clip(s)");
+            var steps = Me.GetComponentInChildren<JUTPS.FX.JUFootstep>(true);
+            if (steps != null)
+                foreach (var set in steps.FootstepAudioClips)
+                    r.AppendLine($"footsteps {set.SurfaceTag}: {string.Join(", ", set.AudioClips.Where(a => a != null).Select(a => a.name))}");
+            int voiced = GameSfx.Played;
+            Me.GetComponent<JUHealth>().DoDamage(10f, Me.transform.position + Vector3.up);
+            yield return new WaitForSecondsRealtime(0.5f);
+            r.AppendLine($"hurt voice on 10 damage: {GameSfx.Played - voiced} sound(s)");
+
             File.WriteAllText(Path.Combine(dir, "audio.txt"), r.ToString());
             Debug.Log("[AudioProbe] DONE\n" + r);
         }

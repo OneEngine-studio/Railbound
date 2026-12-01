@@ -162,6 +162,43 @@ namespace Railbound.Feel
             s.Play();
         }
 
+        private const float VoiceRange = 35f;
+
+        // the characters' grass and stone sets get the recorded steps (the stock ones stay where there is none)
+        private static void UseFootsteps(JUCharacterController c)
+        {
+            foreach (var steps in c.GetComponentsInChildren<JUTPS.FX.JUFootstep>(true))
+            {
+                if (steps.FootstepAudioClips == null) continue;
+                foreach (var set in steps.FootstepAudioClips)
+                {
+                    var clips = set.SurfaceTag == "Grass" ? GameSfx.Clips("step_grass") : set.SurfaceTag == "Stone" ? GameSfx.Clips("step_stone") : null;
+                    if (clips != null && clips.Length > 0) set.AudioClips = new List<AudioClip>(clips);
+                }
+            }
+        }
+
+        private void HookVoice(JUCharacterController c)
+        {
+            var health = c.GetComponent<JUHealth>();
+            if (health == null) return;
+            float quietUntil = 0f;
+            health.OnTakeDamage += (damage, at) =>
+            {
+                if (health == null || health.IsDead || damage < 4f || Time.time < quietUntil) return;
+                quietUntil = Time.time + 0.6f;
+                Voice(c, "hurt", 0.75f);
+            };
+            health.OnDeath.AddListener(() => Voice(c, "death", 0.9f));
+        }
+
+        private static void Voice(JUCharacterController c, string sound, float volume)
+        {
+            if (c == null) return;
+            if (c == JUGameManager.PlayerController) { GameSfx.Play2D(sound, volume * 0.8f); return; }
+            GameSfx.PlayAt(sound, c.transform.position + Vector3.up * 1.6f, volume, VoiceRange);
+        }
+
         private void Scan()
         {
             tracks.RemoveAll(t => t.character == null);
@@ -175,6 +212,8 @@ namespace Railbound.Feel
                     if (swinger != null && trigger == swinger.AnimatorParameters.Punch)
                         GameSfx.PlayAt("melee_swing", swinger.transform.position + Vector3.up, 0.7f, 25f);
                 };
+                UseFootsteps(c);
+                HookVoice(c);
                 tracks.Add(new Track { character = c, body = source, baseVolume = source != null ? source.volume : 1f, last = c.transform.position });
             }
         }
