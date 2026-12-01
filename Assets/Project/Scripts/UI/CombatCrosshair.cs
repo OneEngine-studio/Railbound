@@ -1,0 +1,272 @@
+using JUTPS;
+using JUTPS.WeaponSystem;
+using Railbound.Gameplay;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace Railbound.UI
+{
+    /// <summary>
+    /// The match crosshair and hit markers, in place of JU's stock ones (hidden, though the stock crosshair keeps running for the
+    /// systems that read it).
+    ///  * Crosshair: four bars and a dot. The gap is the weapon's real shot error (it grows with each shot and settles, as the
+    ///    bullets do) plus movement, and closes when aiming. The sniper shows a dot only and nothing while scoped; the shotgun a
+    ///    ring the size of its spread. Red over a living character. Hidden without a gun, in a vehicle, dead or in the inventory.
+    ///  * Hit markers: the local player's bullets landing on a character (the stock hit check), a white X for a body hit and a
+    ///    larger gold X for the head. The kill is MatchEventHUD's red X, shown when the server confirms it.
+    /// </summary>
+    public sealed class CombatCrosshair : MonoBehaviour
+    {
+        private static readonly Color White = new Color(1f, 1f, 1f, 0.92f);
+        private static readonly Color Enemy = new Color(1f, 0.28f, 0.22f, 0.95f);
+        private static readonly Color Head = new Color(1f, 0.8f, 0.25f, 1f);
+        private static readonly Color Shadow = new Color(0f, 0f, 0f, 0.55f);
+
+        private const float BarLength = 9f, BarWidth = 2f, MinGap = 5f, MaxGap = 70f;
+        private const float SpreadPixels = 300f;   // per unit of the weapon's shot error
+        private const float MoveGap = 9f, RunGap = 16f, AimScale = 0.5f;
+        private const float MarkerSeconds = 0.26f;
+
+        public static CombatCrosshair Instance { get; private set; }
+        /// <summary>Test aid: the gap now (px at 1080p), whether it shows, and hit markers shown (body, head).</summary>
+        public static float GapNow => Instance != null ? Instance.gap : 0f;
+        public static bool Shown => Instance != null && Instance.group != null && Instance.group.alpha > 0.5f;
+        public static string StyleNow => Instance != null ? Instance.style.ToString() : "-";
+        public static int BodyMarkers { get; private set; }
+        public static int HeadMarkers { get; private set; }
+
+        private enum Style { Bars, Dot, Ring }
+
+        private CanvasGroup group;
+        private RectTransform root, ring;
+        private readonly RectTransform[] bars = new RectTransform[4];
+        private readonly Image[] barImages = new Image[4];
+        private Image dot, ringImage;
+        private RectTransform marker;
+        private readonly Image[] markerArms = new Image[4];
+        private CanvasGroup markerGroup;
+        private float gap = MinGap, markerBorn = -9f;
+        private bool markerHead;
+        private Style style;
+        private Vector3 lastPos;
+        private static Sprite pixel, ringSprite;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            SceneManager.sceneLoaded -= OnScene;
+            SceneManager.sceneLoaded += OnScene;
+            OnScene(SceneManager.GetActiveScene(), LoadSceneMode.Single);
+        }
+
+        private static void OnScene(Scene scene, LoadSceneMode mode)
+        {
+            if (Application.isBatchMode || Instance != null) return;
+            if (FindFirstObjectByType<BR.BRMatchSetup>() == null && BR.BRMatchCoordinator.Instance == null) return;   // the match only
+            var go = new GameObject("[HUD] Combat Crosshair");
+            go.AddComponent<CombatCrosshair>();
+        }
+
+        /// <summary>The stock hit check reported a hit by the local player on something with this tag.</summary>
+        public static void ReportHit(string tag, float damage)
+        {
+            if (Instance == null || !IsCharacterTag(tag)) return;
+            bool head = JUHealth.LastHitAnyWasHead && Time.time - JUHealth.LastHitAnyTime < 0.1f;
+            Instance.ShowMarker(head);
+        }
+
+        private static bool IsCharacterTag(string tag) => tag == "Skin" || tag == "Enemy" || tag == "Player" || tag == "Bones";
+
+        private void Awake()
+        {
+            Instance = this;
+            Build();
+        }
+
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+
+        private void ShowMarker(bool head)
+        {
+            markerBorn = Time.unscaledTime;
+            markerHead = head;
+            if (head) HeadMarkers++; else BodyMarkers++;
+            var stock = JUTPS.FX.HitMarkerEffect.instance;
+            if (stock != null)
+            {
+                var clip = head && stock.CriticalDamageAudioClip != null ? stock.CriticalDamageAudioClip : stock.HitAudioClip;
+                var source = stock.GetComponent<AudioSource>();
+                if (clip != null && source != null) source.PlayOneShot(clip);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            HideStock();
+            var pc = LocalPlayer.Controller;
+            var weapon = pc != null ? (pc.WeaponInUseLeftHand != null ? pc.WeaponInUseLeftHand : pc.WeaponInUseRightHand) : null;
+            var health = pc != null ? pc.GetComponent<JUHealth>() : null;
+            bool inventory = InventoryScreen.Instance != null && InventoryScreen.Instance.IsOpen;
+            style = weapon == null ? Style.Bars : weapon.ItemName == "M82" ? Style.Dot : weapon.ItemName == "Benelli M4" ? Style.Ring : Style.Bars;
+            bool scoped = style == Style.Dot && pc != null && pc.IsAiming;
+            bool show = weapon != null && !pc.IsDriving && (health == null || !health.IsDead) && !inventory && !scoped && !JUPauseGame.IsPaused;
+            group.alpha = Mathf.MoveTowards(group.alpha, show ? 1f : 0f, Time.unscaledDeltaTime * 10f);
+
+            if (pc != null)
+            {
+                float dt = Mathf.Max(0.0001f, Time.deltaTime);
+                Vector3 step = pc.transform.position - lastPos;
+                lastPos = pc.transform.position;
+                float speed = new Vector2(step.x, step.z).magnitude / dt;
+                float move = speed > 5.5f ? RunGap : speed > 0.6f ? MoveGap * Mathf.Clamp01(speed / 3f) : 0f;
+                float target = MinGap + (weapon != null ? weapon.ShotErrorProbability * SpreadPixels : 0f) + move + (pc.IsGrounded ? 0f : RunGap);
+                if (pc.IsAiming) target *= AimScale;
+                gap = Mathf.Lerp(gap, Mathf.Clamp(target, MinGap * AimScale, MaxGap), 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+            }
+
+            Color c = OnEnemy(pc) ? Enemy : White;
+            for (int i = 0; i < 4; i++)
+            {
+                bars[i].gameObject.SetActive(style == Style.Bars);
+                barImages[i].color = c;
+            }
+            bars[0].anchoredPosition = new Vector2(0f, gap + BarLength * 0.5f);
+            bars[1].anchoredPosition = new Vector2(0f, -gap - BarLength * 0.5f);
+            bars[2].anchoredPosition = new Vector2(-gap - BarLength * 0.5f, 0f);
+            bars[3].anchoredPosition = new Vector2(gap + BarLength * 0.5f, 0f);
+            dot.color = c;
+            ring.gameObject.SetActive(style == Style.Ring);
+            float ringSize = Mathf.Max(24f, gap * 2f + 18f);
+            ring.sizeDelta = new Vector2(ringSize, ringSize);
+            ringImage.color = c;
+
+            // the hit marker: snaps in a little large, settles, fades
+            float age = (Time.unscaledTime - markerBorn) / MarkerSeconds;
+            if (age >= 0f && age < 1f)
+            {
+                float size = (markerHead ? 1.35f : 1f) * Mathf.Lerp(1.35f, 1f, Mathf.Clamp01(age * 4f));
+                marker.localScale = new Vector3(size, size, 1f);
+                markerGroup.alpha = age < 0.55f ? 1f : 1f - (age - 0.55f) / 0.45f;
+                foreach (var arm in markerArms) arm.color = markerHead ? Head : Color.white;
+            }
+            else markerGroup.alpha = 0f;
+        }
+
+        private static bool OnEnemy(JUCharacterController pc)
+        {
+            var cam = Camera.main;
+            if (pc == null || cam == null) return false;
+            var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            if (!Physics.Raycast(ray, out var hit, 350f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            var h = hit.collider.GetComponentInParent<JUHealth>();
+            return h != null && !h.IsDead && !hit.collider.transform.IsChildOf(pc.transform);
+        }
+
+        // the stock crosshair and hit marker images stay off (the components keep running)
+        private static void HideStock()
+        {
+            var stock = JUTPS.UI.Crosshair.Instance;
+            if (stock != null)
+            {
+                if (stock.Crosshairs != null) foreach (var img in stock.Crosshairs) if (img != null) img.enabled = false;
+                var centre = stock.GetComponent<Image>();
+                if (centre != null) centre.enabled = false;
+            }
+            var hit = JUTPS.FX.HitMarkerEffect.instance;
+            if (hit != null)
+            {
+                hit.EnableHitEffect = false;
+                var img = hit.GetComponent<Image>();
+                if (img != null) img.enabled = false;
+            }
+        }
+
+        // ------------------------------------------------------------------ building
+        private void Build()
+        {
+            var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler));
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 46;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            root = Rect("Crosshair", canvasGo.transform, Vector2.zero);
+            group = root.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f; group.blocksRaycasts = false; group.interactable = false;
+            for (int i = 0; i < 4; i++)
+            {
+                bool vertical = i < 2;
+                bars[i] = Rect("Bar" + i, root, vertical ? new Vector2(BarWidth, BarLength) : new Vector2(BarLength, BarWidth));
+                barImages[i] = Img(bars[i], pixel ??= MakePixel(), White);
+            }
+            dot = Img(Rect("Dot", root, new Vector2(2f, 2f)), pixel, White);
+            ring = Rect("Ring", root, new Vector2(40f, 40f));
+            ringImage = Img(ring, ringSprite ??= MakeRing(), White);
+
+            marker = Rect("HitMarker", canvasGo.transform, Vector2.zero);
+            markerGroup = marker.gameObject.AddComponent<CanvasGroup>();
+            markerGroup.alpha = 0f; markerGroup.blocksRaycasts = false;
+            for (int i = 0; i < 4; i++)
+            {
+                var arm = Rect("Arm" + i, marker, new Vector2(2f, 9f));
+                float a = 45f + 90f * i;
+                Vector2 dir = Quaternion.Euler(0f, 0f, a) * Vector2.up;
+                arm.anchoredPosition = dir * 9f;
+                arm.localRotation = Quaternion.Euler(0f, 0f, a);
+                markerArms[i] = Img(arm, pixel, Color.white);
+            }
+        }
+
+        private static RectTransform Rect(string name, Transform parent, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = size;
+            return rt;
+        }
+
+        // a white mark with a soft dark edge, readable on bright sky and dark ground alike
+        private static Image Img(RectTransform rt, Sprite sprite, Color color)
+        {
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.color = color;
+            img.raycastTarget = false;
+            var shadow = rt.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = Shadow;
+            shadow.effectDistance = new Vector2(1f, -1f);
+            return img;
+        }
+
+        private static Sprite MakePixel()
+        {
+            var t = new Texture2D(4, 4) { filterMode = FilterMode.Point };
+            var px = new Color[16];
+            for (int i = 0; i < 16; i++) px[i] = Color.white;
+            t.SetPixels(px); t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite MakeRing()
+        {
+            const int n = 128;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color[n * n];
+            float r = n * 0.5f - 2f, w = 1.6f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Abs(Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n * 0.5f, n * 0.5f)) - r);
+                    px[y * n + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(w - d));
+                }
+            t.SetPixels(px); t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+        }
+    }
+}

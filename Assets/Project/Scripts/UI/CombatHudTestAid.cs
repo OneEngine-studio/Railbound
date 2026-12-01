@@ -1,0 +1,126 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Text;
+using JUTPS;
+using UnityEngine;
+
+namespace Railbound.UI
+{
+    /// <summary>
+    /// Test aid, client only: <c>-combathud DIR</c>. In a live match it shows the crosshair in its states (idle, after shots, while
+    /// moving, aiming, each weapon the player can hold) and lands real bullets on a bot, body and head, saving a close crop of the
+    /// screen centre each time and DIR/combathud.txt.
+    /// </summary>
+    public class CombatHudTestAid : MonoBehaviour
+    {
+        private string dir;
+        private readonly StringBuilder r = new StringBuilder();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            string[] a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++)
+            {
+                if (a[i] != "-combathud" || Application.isBatchMode) continue;
+                var go = new GameObject("[Test] Combat HUD");
+                DontDestroyOnLoad(go);
+                go.AddComponent<CombatHudTestAid>().dir = a[i + 1];
+                return;
+            }
+        }
+
+        private static JUCharacterController Me => Gameplay.LocalPlayer.Controller;
+
+        private IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            var full = ScreenCapture.CaptureScreenshotAsTexture();
+            int s = Mathf.Min(full.width, full.height) / 4;
+            var crop = new Texture2D(s, s, TextureFormat.RGB24, false);
+            crop.SetPixels(full.GetPixels(full.width / 2 - s / 2, full.height / 2 - s / 2, s, s));
+            crop.Apply();
+            File.WriteAllBytes(Path.Combine(dir, name + ".png"), crop.EncodeToPNG());
+            Destroy(full); Destroy(crop);
+            r.AppendLine($"{name}: shown={CombatCrosshair.Shown} style={CombatCrosshair.StyleNow} gap={CombatCrosshair.GapNow:0.0}px");
+        }
+
+        private IEnumerator Start()
+        {
+            Directory.CreateDirectory(dir);
+            float waited = 0f;
+            while (waited < 240f && (Me == null || BR.BRMatchCoordinator.Instance == null || !BR.BRMatchCoordinator.Instance.IsMatchLive))
+            { waited += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
+            yield return new WaitForSecondsRealtime(4f);
+            var pc = Me;
+            r.AppendLine($"crosshair object: {CombatCrosshair.Instance != null}, stock hidden: {JUTPS.UI.Crosshair.Instance == null || JUTPS.UI.Crosshair.Instance.Crosshairs.All(i => i == null || !i.enabled)}");
+
+            // every gun the player has: unlock it for the test, hold it, idle / after 4 shots / aiming
+            var inv = pc.GetComponent<JUTPS.InventorySystem.JUInventory>();
+            var guns = inv.HoldableItensRightHand.OfType<JUTPS.WeaponSystem.Weapon>().GroupBy(w => w.ItemName).Select(g => g.First()).ToList();
+            r.AppendLine("guns: " + string.Join(", ", guns.Select(g => g.ItemName)));
+            foreach (var gun in guns)
+            {
+                gun.Unlocked = true;
+                gun.BulletsAmounts = Mathf.Max(gun.BulletsAmounts, gun.BulletsPerMagazine);
+                pc.SwitchToItem(gun.ItemSwitchID);
+                yield return new WaitForSecondsRealtime(1.2f);
+                string n = gun.ItemName.Replace(" ", "");
+                yield return Shot(n + "_idle");
+                for (int i = 0; i < 4; i++) { gun.CanUseItem = true; gun.Shot(); yield return new WaitForSecondsRealtime(0.07f); }
+                yield return Shot(n + "_fired");
+                yield return new WaitForSecondsRealtime(1.5f);
+                pc.IsAiming = true;
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Shot(n + "_aim");
+                pc.IsAiming = false;
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+
+            // moving: carried sideways at running speed
+            var held = guns.FirstOrDefault(g => g.ItemName == "P226") ?? guns.FirstOrDefault();
+            if (held != null) { pc.SwitchToItem(held.ItemSwitchID); yield return new WaitForSecondsRealtime(1f); }
+            var nt = pc.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+            for (int f = 0; f < 40; f++)
+            {
+                Vector3 to = pc.transform.position + pc.transform.right * (7f * Time.deltaTime);
+                if (nt != null && nt.IsSpawned && nt.CanCommitToTransform) nt.Teleport(to, pc.transform.rotation, pc.transform.localScale); else pc.transform.position = to;
+                yield return null;
+            }
+            yield return Shot("P226_moving");
+
+            // real hits on the nearest bot: a bullet at the chest, then at the head
+            JUHealth bot = null; float bd = float.MaxValue;
+            foreach (var b in FindObjectsByType<BR.BRNetBot>(FindObjectsSortMode.None))
+            {
+                var h = b.GetComponent<JUHealth>();
+                if (h == null || h.IsDead) continue;
+                float d = Vector3.Distance(b.transform.position, pc.transform.position);
+                if (d < bd) { bd = d; bot = h; }
+            }
+            if (bot != null && held != null)
+            {
+                var anim = bot.GetComponent<Animator>();
+                foreach (var (part, bone) in new[] { ("body", HumanBodyBones.Chest), ("head", HumanBodyBones.Head) })
+                {
+                    int body = CombatCrosshair.BodyMarkers, head = CombatCrosshair.HeadMarkers;
+                    var t = anim != null ? anim.GetBoneTransform(bone) : null;
+                    Vector3 aim = t != null ? t.position : bot.transform.position + Vector3.up * (part == "head" ? 1.65f : 1.25f);
+                    Vector3 from = aim + bot.transform.forward * 3f;
+                    var shot = Instantiate(held.BulletPrefab, from, Quaternion.LookRotation(aim - from));
+                    var bullet = shot.GetComponent<JUTPS.WeaponSystem.Bullet>();
+                    if (bullet != null) { bullet.BulletVelocity = Mathf.Max(bullet.BulletVelocity, 150f); bullet.SetOwner(pc.gameObject); }
+                    yield return new WaitForSecondsRealtime(0.06f);
+                    yield return Shot("hit_" + part);
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    r.AppendLine($"real {part} hit on a bot {bd:0} m away: body markers {body} -> {CombatCrosshair.BodyMarkers}, head markers {head} -> {CombatCrosshair.HeadMarkers}, bot health {bot.Health:0}");
+                }
+            }
+            else r.AppendLine("hits: no bot or gun");
+
+            File.WriteAllText(Path.Combine(dir, "combathud.txt"), r.ToString());
+            Debug.Log("[CombatHud] DONE\n" + r);
+        }
+    }
+}
