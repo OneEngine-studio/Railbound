@@ -58,6 +58,9 @@ namespace Railbound.Audio
             listener = null;
         }
 
+        /// <summary>Test aid: the last shot played, as "weapon@distance=clip".</summary>
+        public static string LastShot { get; private set; } = "";
+
         public static float RangeFor(string weaponName)
         {
             if (!string.IsNullOrEmpty(weaponName) && RangeByWeapon.TryGetValue(weaponName, out float r)) return r;
@@ -98,6 +101,7 @@ namespace Railbound.Audio
 
             float t = Mathf.Clamp01(distance / range);
             clip = ShotClip(weaponName, t) ?? clip;
+            LastShot = weaponName + "@" + Mathf.RoundToInt(distance) + "m=" + clip.name;
 
             // Distance muffling: sharp crack lost over distance
             float cutoff = Mathf.Lerp(22000f, 1700f, Mathf.Pow(t, 0.6f));

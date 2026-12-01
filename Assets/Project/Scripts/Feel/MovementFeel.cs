@@ -178,8 +178,14 @@ namespace Railbound.Feel
             }
         }
 
+        private static readonly HashSet<JUCharacterController> voiced = new HashSet<JUCharacterController>();
+
+        /// <summary>Test aid: the character's hurt and death voices are hooked.</summary>
+        public static bool HasVoice(GameObject go) => go != null && voiced.Contains(go.GetComponent<JUCharacterController>());
+
         private void HookVoice(JUCharacterController c)
         {
+            voiced.Add(c);
             var health = c.GetComponent<JUHealth>();
             if (health == null) return;
             float quietUntil = 0f;

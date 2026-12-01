@@ -20,6 +20,8 @@ namespace Railbound.Audio
 
         /// <summary>Test aid: how many sounds were started.</summary>
         public static int Played { get; private set; }
+        /// <summary>Test aid: the last sounds started, as "name=clip".</summary>
+        public static readonly List<string> Recent = new List<string>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
@@ -74,10 +76,21 @@ namespace Railbound.Audio
         }
 
         /// <summary>A sound heard by this player only (announcer, warnings).</summary>
-        public static bool Play2D(string name, float volume = 1f) => Start(Clip(name), Vector3.zero, volume, 0f, 1f);
+        public static bool Play2D(string name, float volume = 1f) => Note(name, Start(Clip(name), Vector3.zero, volume, 0f, 1f));
 
         /// <summary>A sound in the world, silent beyond <paramref name="range"/> metres.</summary>
-        public static bool PlayAt(string name, Vector3 position, float volume, float range) => Start(Clip(name), position, volume, 1f, range);
+        public static bool PlayAt(string name, Vector3 position, float volume, float range) => Note(name, Start(Clip(name), position, volume, 1f, range));
+
+        private static bool Note(string name, bool started)
+        {
+            if (started && pool.Count > 0)
+            {
+                var s = pool[(next + Voices - 1) % Voices < pool.Count ? (next + Voices - 1) % Voices : pool.Count - 1];
+                Recent.Add(name + "=" + (s.clip != null ? s.clip.name : "?") + (s.isPlaying ? "" : "(not playing)"));
+                if (Recent.Count > 40) Recent.RemoveAt(0);
+            }
+            return started;
+        }
 
         private static bool Start(AudioClip clip, Vector3 position, float volume, float spatial, float range)
         {

@@ -174,6 +174,68 @@ namespace Railbound.Audio
             yield return new WaitForSecondsRealtime(0.5f);
             r.AppendLine($"hurt voice on 10 damage: {GameSfx.Played - voiced} sound(s)");
 
+            // the parts the earlier rounds did not reach
+            Vector3 ear = Camera.main != null ? Camera.main.transform.position : Me.transform.position;
+            Vector3 fwd = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            var dummy = AudioClip.Create("prefab_shot", 4800, 1, 48000, false);
+            foreach (var gunName in new[] { "P226", "P226 Dual", "UMP", "Benelli M4", "M82", "UnknownGun" })
+            {
+                WeaponShotAudio.PlayShot(dummy, ear + fwd * 10f, 1f, gunName);
+                string near = WeaponShotAudio.LastShot;
+                float range = WeaponShotAudio.RangeFor(gunName);
+                WeaponShotAudio.PlayShot(dummy, ear + fwd * range * 0.6f, 1f, gunName);
+                r.AppendLine($"gun {gunName}: near {near} | far {WeaponShotAudio.LastShot}");
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+
+            GameSfx.Recent.Clear();
+            var blast = new GameObject("[Test] Explosion").AddComponent<JUTPS.PhysicsScripts.Explosion>();
+            blast.transform.position = ear + fwd * 15f;
+            blast.DamageCharacters = false;
+            int shakes = Railbound.Feel.CameraFeel.Shakes;
+            blast.Explode();
+            yield return new WaitForSecondsRealtime(0.3f);
+            r.AppendLine($"explosion: sounds [{string.Join(", ", GameSfx.Recent)}], shakes {shakes} -> {Railbound.Feel.CameraFeel.Shakes}");
+            Destroy(blast.gameObject, 1f);
+
+            GameSfx.Recent.Clear();
+            GameSfx.PlayAt("grenade_pin", ear + fwd * 2f, 0.8f, 20f);
+            r.AppendLine($"grenade pin (called directly, no grenade item exists in the project): [{string.Join(", ", GameSfx.Recent)}]");
+
+            // a bot dies on this machine the way a kill from the local player does (the server decides)
+            GameSfx.Recent.Clear();
+            JUHealth victim = null; float bd = float.MaxValue;
+            foreach (var b in FindObjectsByType<BR.BRNetBot>(FindObjectsSortMode.None))
+            {
+                var h = b.GetComponent<JUHealth>();
+                if (h == null || h.IsDead) continue;
+                float d = Vector3.Distance(b.transform.position, ear);
+                if (d < bd) { bd = d; victim = h; }
+            }
+            if (victim != null)
+            {
+                Vector3 close = victim.transform.position + Vector3.up * 1.2f - fwd * 6f;
+                if (Camera.main != null) Camera.main.transform.position = close;
+                JUHealth.PendingAttacker = Me;
+                victim.DoDamage(victim.Health + 5f, victim.transform.position + Vector3.up * 1.4f);
+                JUHealth.PendingAttacker = null;
+                float waited2 = 0f;
+                while (waited2 < 4f && !victim.IsDead) { waited2 += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
+                yield return new WaitForSecondsRealtime(0.3f);
+                r.AppendLine($"bot death at {bd:0} m: dead={victim.IsDead} after {waited2:0.0} s, sounds [{string.Join(", ", GameSfx.Recent)}]");
+            }
+            else r.AppendLine("bot death: no living bot");
+
+            // the player's own death
+            GameSfx.Recent.Clear();
+            var mine = Me.GetComponent<JUHealth>();
+            string ownState = $"alive before {!mine.IsDead} (health {mine.Health:0}), voice hooked {Railbound.Feel.MovementFeel.HasVoice(Me)}";
+            mine.DoDamage(9999f, Me.transform.position + Vector3.up);
+            float waited3 = 0f;
+            while (waited3 < 4f && !mine.IsDead) { waited3 += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
+            yield return new WaitForSecondsRealtime(0.3f);
+            r.AppendLine($"own death: {ownState}, dead={mine.IsDead} after {waited3:0.0} s, sounds [{string.Join(", ", GameSfx.Recent)}]");
+
             File.WriteAllText(Path.Combine(dir, "audio.txt"), r.ToString());
             Debug.Log("[AudioProbe] DONE\n" + r);
         }
