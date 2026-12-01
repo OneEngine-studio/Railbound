@@ -115,6 +115,15 @@ namespace Railbound.UI
                 r.AppendLine($"reload ring:{fills} | magazine {held.BulletsAmounts}/{held.BulletsPerMagazine}");
             }
 
+            // settings: green, large, damage numbers on (as the Controls page saves them)
+            PlayerPrefs.SetInt("HorizontalSelector_" + CrosshairSettings.ColorKey, 1);
+            PlayerPrefs.SetInt("HorizontalSelector_" + CrosshairSettings.SizeKey, 2);
+            PlayerPrefs.SetString("Switch_" + CrosshairSettings.NumbersKey, "true");
+            CrosshairSettings.Reload();
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Shot("settings_green_large");
+            int numbersBefore = CombatCrosshair.NumbersShown;
+
             // real hits on the nearest bot: a bullet at the chest, then at the head
             JUHealth bot = null; float bd = float.MaxValue;
             foreach (var b in FindObjectsByType<BR.BRNetBot>(FindObjectsSortMode.None))
@@ -143,6 +152,37 @@ namespace Railbound.UI
                 }
             }
             else r.AppendLine("hits: no bot or gun");
+            r.AppendLine($"damage numbers shown on the hits: {CombatCrosshair.NumbersShown - numbersBefore}");
+            PlayerPrefs.DeleteKey("HorizontalSelector_" + CrosshairSettings.ColorKey);
+            PlayerPrefs.DeleteKey("HorizontalSelector_" + CrosshairSettings.SizeKey);
+            PlayerPrefs.DeleteKey("Switch_" + CrosshairSettings.NumbersKey);
+            CrosshairSettings.Reload();
+
+            // the Controls page with the new rows
+            var menu = FindFirstObjectByType<Michsky.UI.Reach.PauseMenuManager>(FindObjectsInactive.Include);
+            if (menu != null)
+            {
+                menu.OpenPauseMenu();
+                yield return new WaitForSecondsRealtime(1f);
+                var managers = FindObjectsByType<Michsky.UI.Reach.PanelManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                managers.FirstOrDefault(m => m.panels.Any(p => p.panelName == "Settings"))?.OpenPanel("Settings");
+                yield return new WaitForSecondsRealtime(1.2f);
+                var tabs = managers.FirstOrDefault(m => m.panels.Any(p => p.panelName == "Controls"));
+                if (tabs != null)
+                {
+                    tabs.OpenPanel("Controls");
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    var panel = tabs.panels.First(p => p.panelName == "Controls").panelObject;
+                    var rows = panel.GetComponentsInChildren<Transform>(true).Where(t => t.parent != null && t.parent.name == "Layout Group" && t.gameObject.activeSelf).Select(t => t.name).Take(9);
+                    r.AppendLine("controls page, first rows: " + string.Join(", ", rows));
+                    var selectors = panel.GetComponentsInChildren<Michsky.UI.Reach.HorizontalSelector>().Where(h => h.saveKey.StartsWith("Crosshair")).Select(h => h.saveKey + "=" + h.label.text);
+                    r.AppendLine("crosshair selectors: " + string.Join(", ", selectors));
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, "settings_controls.png"));
+                    yield return new WaitForSecondsRealtime(0.5f);
+                }
+                menu.ClosePauseMenu();
+            }
 
             // the kill feed: a real kill of a bot by this player (the server decides and sends weapon and headshot), then sample rows
             JUHealth target = null; bd = float.MaxValue;

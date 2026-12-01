@@ -42,6 +42,8 @@ namespace Railbound.UI
                 else if (t.name == "Reverse Look") WireInvert(t.GetComponentInChildren<SwitchManager>(true));
             }
             foreach (var manager in root.GetComponentsInChildren<PanelManager>(true)) HideTab(manager, EmptyTab);
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Layout Group" && t.Find("Reverse Look") != null && t.Find("Crosshair Header") == null) AddCrosshairRows(t);
         }
 
         private static void WireSensitivity(SliderManager slider)
@@ -76,6 +78,89 @@ namespace Railbound.UI
                 PlayerPrefs.SetString("Switch_" + LookSettings.InvertKey, value ? "true" : "false");
                 LookSettings.Reload();
             });
+        }
+
+        // ---------------- crosshair rows: copies of the page's own rows, set up before they first wake
+        private static void AddCrosshairRows(Transform list)
+        {
+            var header = list.Find("Camera & Player Header");
+            var selector = list.Find("Sprint Mode");
+            var slider = list.Find("Camera Sensitivity");
+            var toggle = list.Find("Reverse Look");
+            if (header == null || selector == null || slider == null || toggle == null) return;
+            int at = toggle.GetSiblingIndex() + 1;
+
+            Place(Copy(header, "Crosshair Header", "CROSSHAIR", null), ref at);
+            Place(Copy(selector, "Crosshair Colour", "CROSSHAIR COLOUR", row => Selector(row, CrosshairSettings.ColorKey, CrosshairSettings.ColorNames, 0)), ref at);
+            Place(Copy(selector, "Crosshair Size", "CROSSHAIR SIZE", row => Selector(row, CrosshairSettings.SizeKey, CrosshairSettings.SizeNames, 1)), ref at);
+            Place(Copy(slider, "Crosshair Opacity", "CROSSHAIR OPACITY", row => Slider(row, CrosshairSettings.OpacityKey, 0.3f, 1f, 0.92f)), ref at);
+            Place(Copy(toggle, "Crosshair Dot", "CENTRE DOT", row => Switch(row, CrosshairSettings.DotKey, true)), ref at);
+            Place(Copy(toggle, "Damage Numbers", "DAMAGE NUMBERS", row => Switch(row, CrosshairSettings.NumbersKey, false)), ref at);
+        }
+
+        private static void Place(Transform row, ref int at) { if (row != null) row.SetSiblingIndex(at++); }
+
+        private static Transform Copy(Transform source, string name, string label, System.Action<Transform> setup)
+        {
+            bool was = source.gameObject.activeSelf;
+            source.gameObject.SetActive(false);
+            var row = Object.Instantiate(source.gameObject, source.parent).transform;
+            source.gameObject.SetActive(was);
+            row.name = name;
+            foreach (var loc in row.GetComponentsInChildren<LocalizedObject>(true)) loc.enabled = false;
+            foreach (var b in row.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+                if (b.transition == UnityEngine.UI.Selectable.Transition.None) Object.DestroyImmediate(b);   // the controls add their own
+            var text = row.Find("Text");
+            var tmp = text != null ? text.GetComponent<TMPro.TextMeshProUGUI>() : row.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+            if (tmp != null) tmp.text = label;
+            setup?.Invoke(row);
+            row.gameObject.SetActive(true);
+            return row;
+        }
+
+        private static void Selector(Transform row, string key, string[] names, int fallback)
+        {
+            var s = row.GetComponentInChildren<HorizontalSelector>(true);
+            if (s == null) return;
+            s.useLocalization = false;
+            s.saveSelected = true;
+            s.saveKey = key;
+            s.defaultIndex = PlayerPrefs.GetInt("HorizontalSelector_" + key, fallback);
+            s.items.Clear();
+            foreach (var n in names) s.items.Add(new HorizontalSelector.Item { itemTitle = n });
+            s.onValueChanged = new HorizontalSelector.HorizontalSelectorEvent();
+            s.onValueChanged.AddListener(i => { PlayerPrefs.SetInt("HorizontalSelector_" + key, i); CrosshairSettings.Reload(); });
+        }
+
+        private static void Slider(Transform row, string key, float min, float max, float fallback)
+        {
+            var s = row.GetComponentInChildren<SliderManager>(true);
+            if (s == null || s.mainSlider == null) return;
+            s.saveKey = key;
+            s.saveValue = true;
+            s.usePercent = false;
+            s.useRoundValue = false;
+            s.onValueChanged = new SliderManager.SliderEvent();
+            s.mainSlider.onValueChanged.RemoveAllListeners();
+            s.mainSlider.wholeNumbers = false;
+            s.mainSlider.minValue = min;
+            s.mainSlider.maxValue = max;
+            s.mainSlider.value = PlayerPrefs.GetFloat("Slider_" + key, fallback);
+            s.mainSlider.onValueChanged.AddListener(v => { PlayerPrefs.SetFloat("Slider_" + key, v); CrosshairSettings.Reload(); });
+        }
+
+        private static void Switch(Transform row, string key, bool fallback)
+        {
+            var s = row.GetComponentInChildren<SwitchManager>(true);
+            if (s == null) return;
+            s.saveKey = key;
+            s.saveValue = true;
+            s.isOn = PlayerPrefs.HasKey("Switch_" + key) ? PlayerPrefs.GetString("Switch_" + key) == "true" : fallback;
+            if (!PlayerPrefs.HasKey("Switch_" + key)) PlayerPrefs.SetString("Switch_" + key, fallback ? "true" : "false");
+            s.onValueChanged = new SwitchManager.SwitchEvent();
+            s.onEvents = new UnityEngine.Events.UnityEvent();
+            s.offEvents = new UnityEngine.Events.UnityEvent();
+            s.onValueChanged.AddListener(on => { PlayerPrefs.SetString("Switch_" + key, on ? "true" : "false"); CrosshairSettings.Reload(); });
         }
 
         private static void HideTab(PanelManager manager, string name)

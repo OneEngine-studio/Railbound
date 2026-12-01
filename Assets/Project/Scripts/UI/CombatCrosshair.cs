@@ -75,11 +75,53 @@ namespace Railbound.UI
         }
 
         /// <summary>The stock hit check reported a hit by the local player on something with this tag.</summary>
-        public static void ReportHit(string tag, float damage)
+        public static void ReportHit(string tag, float damage, Vector3 at = default)
         {
             if (Instance == null || !IsCharacterTag(tag)) return;
             bool head = JUHealth.LastHitAnyWasHead && Time.time - JUHealth.LastHitAnyTime < 0.1f;
             Instance.ShowMarker(head);
+            if (CrosshairSettings.DamageNumbers && damage > 0f && at != Vector3.zero) Instance.ShowNumber(damage, at, head);
+        }
+
+        // ------------------------------------------------------------------ damage numbers
+        private sealed class Number { public TMPro.TextMeshProUGUI text; public Vector3 at; public float born = -9f; }
+        private readonly Number[] numbers = new Number[8];
+        private int nextNumber;
+        private RectTransform canvasRect;
+        private const float NumberSeconds = 0.85f;
+
+        /// <summary>Test aid: damage numbers shown since start.</summary>
+        public static int NumbersShown { get; private set; }
+
+        private void ShowNumber(float damage, Vector3 at, bool head)
+        {
+            var n = numbers[nextNumber];
+            nextNumber = (nextNumber + 1) % numbers.Length;
+            n.at = at + Random.insideUnitSphere * 0.15f;
+            n.born = Time.unscaledTime;
+            n.text.text = Mathf.CeilToInt(damage).ToString();
+            n.text.color = head ? Head : Color.white;
+            n.text.fontSize = head ? 30f : 24f;
+            NumbersShown++;
+        }
+
+        private void UpdateNumbers()
+        {
+            var cam = Camera.main;
+            foreach (var n in numbers)
+            {
+                float age = (Time.unscaledTime - n.born) / NumberSeconds;
+                bool live = age >= 0f && age < 1f && cam != null;
+                Vector3 screen = live ? cam.WorldToScreenPoint(n.at) : Vector3.zero;
+                if (live && screen.z <= 0f) live = false;
+                n.text.enabled = live;
+                if (!live) continue;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out Vector2 local);
+                n.text.rectTransform.anchoredPosition = local + new Vector2(0f, 26f + age * 46f);
+                var c = n.text.color; c.a = age < 0.6f ? 1f : 1f - (age - 0.6f) / 0.4f; n.text.color = c;
+                float pop = Mathf.Lerp(1.3f, 1f, Mathf.Clamp01(age * 6f));
+                n.text.rectTransform.localScale = new Vector3(pop, pop, 1f);
+            }
         }
 
         private static bool IsCharacterTag(string tag) => tag == "Skin" || tag == "Enemy" || tag == "Player" || tag == "Bones";
@@ -130,7 +172,10 @@ namespace Railbound.UI
                 gap = Mathf.Lerp(gap, Mathf.Clamp(target, MinGap * AimScale, MaxGap), 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
             }
 
-            Color c = OnEnemy(pc) ? Enemy : White;
+            Color own = CrosshairSettings.Color; own.a = CrosshairSettings.Opacity;
+            Color c = OnEnemy(pc) ? new Color(Enemy.r, Enemy.g, Enemy.b, own.a) : own;
+            float scale = CrosshairSettings.Size;
+            root.localScale = new Vector3(scale, scale, 1f);
             for (int i = 0; i < 4; i++)
             {
                 bars[i].gameObject.SetActive(style == Style.Bars);
@@ -141,6 +186,7 @@ namespace Railbound.UI
             bars[2].anchoredPosition = new Vector2(-gap - BarLength * 0.5f, 0f);
             bars[3].anchoredPosition = new Vector2(gap + BarLength * 0.5f, 0f);
             dot.color = c;
+            dot.enabled = style == Style.Dot || CrosshairSettings.Dot;
             float dotSize = style == Style.Dot ? 4f : 2f;   // the sniper's only mark: big enough to find against the sky
             dot.rectTransform.sizeDelta = new Vector2(dotSize, dotSize);
             ring.gameObject.SetActive(style == Style.Ring);
@@ -149,6 +195,7 @@ namespace Railbound.UI
             ringImage.color = c;
 
             UpdateReload(pc, show);
+            UpdateNumbers();
 
             // the hit marker: snaps in a little large, settles, fades
             float age = (Time.unscaledTime - markerBorn) / MarkerSeconds;
@@ -242,6 +289,21 @@ namespace Railbound.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
+            canvasRect = (RectTransform)canvasGo.transform;
+            var font = FindFont("Rajdhani-Bold");
+            for (int i = 0; i < numbers.Length; i++)
+            {
+                var t = new GameObject("Damage" + i, typeof(RectTransform)).AddComponent<TMPro.TextMeshProUGUI>();
+                t.transform.SetParent(canvasGo.transform, false);
+                if (font != null) t.font = font;
+                t.alignment = TMPro.TextAlignmentOptions.Center;
+                t.raycastTarget = false;
+                t.enabled = false;
+                t.outlineWidth = 0.18f; t.outlineColor = new Color32(0, 0, 0, 200);
+                t.rectTransform.sizeDelta = new Vector2(120f, 40f);
+                numbers[i] = new Number { text = t };
+            }
+
             root = Rect("Crosshair", canvasGo.transform, Vector2.zero);
             group = root.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f; group.blocksRaycasts = false; group.interactable = false;
@@ -281,6 +343,12 @@ namespace Railbound.UI
                 arm.localRotation = Quaternion.Euler(0f, 0f, a);
                 markerArms[i] = Img(arm, pixel, Color.white);
             }
+        }
+
+        private static TMPro.TMP_FontAsset FindFont(string name)
+        {
+            foreach (var f in Resources.FindObjectsOfTypeAll<TMPro.TMP_FontAsset>()) if (f != null && f.name.Contains(name)) return f;
+            return TMPro.TMP_Settings.defaultFontAsset;
         }
 
         private static RectTransform Rect(string name, Transform parent, Vector2 size)

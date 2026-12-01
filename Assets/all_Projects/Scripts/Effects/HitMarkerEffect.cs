@@ -79,7 +79,7 @@ namespace JUTPS.FX
         public static void HitCheck(string CollidedObjectTag, Vector3 hitPosition = default(Vector3), float Damage = 0)
         {
             // Railbound: the match has its own hit markers and sounds (CombatCrosshair)
-            if (Railbound.UI.CombatCrosshair.Instance != null) { Railbound.UI.CombatCrosshair.ReportHit(CollidedObjectTag, Damage); return; }
+            if (Railbound.UI.CombatCrosshair.Instance != null) { Railbound.UI.CombatCrosshair.ReportHit(CollidedObjectTag, Damage, hitPosition); return; }
             if (instance == null) return;
             foreach (string tag in instance.HitTags)
             {
