@@ -67,6 +67,26 @@ namespace Railbound.Feel
             }
         }
 
+        private void OnEnable() => JUTPS.WeaponSystem.Weapon.OnAnyShot += OnShot;
+        private void OnDisable() => JUTPS.WeaponSystem.Weapon.OnAnyShot -= OnShot;
+
+        private static void OnShot(JUTPS.WeaponSystem.Weapon weapon)
+        {
+            var me = JUGameManager.PlayerController;
+            if (me != null && weapon != null && weapon.transform.IsChildOf(me.transform)) CameraFeel.Kick(KickFor(weapon.ItemName));
+        }
+
+        private static float KickFor(string weapon)
+        {
+            switch (weapon)
+            {
+                case "M82": return 1.6f;
+                case "Benelli M4": return 1.2f;
+                case "UMP": return 0.3f;
+                default: return 0.55f;   // pistols and anything new
+            }
+        }
+
         private void LateUpdate()
         {
             if (Time.unscaledTime >= nextScan) { nextScan = Time.unscaledTime + 1f; Scan(); }

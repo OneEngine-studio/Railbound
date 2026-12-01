@@ -139,6 +139,29 @@ namespace Railbound.Audio
             r.AppendLine($"one-shots started {GameSfx.Played - started} (explosion, announcer, punch swing)");
             r.AppendLine($"soundscape: ambience {MatchSoundscape.AmbienceNow:0.00}, zone hum {MatchSoundscape.HumNow:0.00}, sirens {MatchSoundscape.Sirens}");
 
+            // camera reactions: a hit, a shot, a bullet passing and an explosion nearby
+            var cam = Camera.main;
+            Railbound.Gameplay.HitFeedback.Report(Me.transform.position + Vector3.forward * 10f, true, 30f);
+            yield return null;
+            r.AppendLine($"damage lens: pulses {Railbound.Feel.DamageLens.Pulses}, weight {Railbound.Feel.DamageLens.WeightNow:0.00}");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "damage_lens.png"));
+            yield return new WaitForSecondsRealtime(1f);
+            r.AppendLine($"damage lens after 1 s: weight {Railbound.Feel.DamageLens.WeightNow:0.00}");
+            var held = me.WeaponInUseRightHand;
+            int kicks = Railbound.Feel.CameraFeel.Kicks;
+            if (held != null) held.Shot();
+            yield return new WaitForSecondsRealtime(0.5f);
+            r.AppendLine($"weapon kick: held {(held != null ? held.ItemName : "none")}, kicks {kicks} -> {Railbound.Feel.CameraFeel.Kicks}");
+            int flybys = Railbound.Feel.CameraFeel.Flybys;
+            var gun = held != null ? held : FindFirstObjectByType<JUTPS.WeaponSystem.Weapon>();
+            if (gun != null && cam != null)
+            {
+                Vector3 side = cam.transform.position + cam.transform.right * 1.2f;
+                BR.BRBulletVisual.Spawn(gun.BulletPrefab, side + cam.transform.forward * 40f, side - cam.transform.forward * 40f, Quaternion.LookRotation(-cam.transform.forward), Vector3.zero);
+            }
+            yield return new WaitForSecondsRealtime(0.8f);
+            r.AppendLine($"flyby: {flybys} -> {Railbound.Feel.CameraFeel.Flybys}");
+
             File.WriteAllText(Path.Combine(dir, "audio.txt"), r.ToString());
             Debug.Log("[AudioProbe] DONE\n" + r);
         }

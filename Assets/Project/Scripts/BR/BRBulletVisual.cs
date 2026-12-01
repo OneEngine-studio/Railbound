@@ -62,6 +62,26 @@ namespace Railbound.BR
             return false;
         }
 
+        private const float FlybyRadius = 2.5f;
+        private bool passed;
+
+        // someone else's bullet going past the player: not one that ends on him (that is a hit, which has its own feedback)
+        private void CheckFlyby(Vector3 from, Vector3 to)
+        {
+            var cam = Camera.main;
+            if (passed || cam == null) return;
+            Vector3 ear = cam.transform.position, seg = to - from;
+            float k = seg.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(ear - from, seg) / seg.sqrMagnitude) : 0f;
+            Vector3 closest = from + seg * k;
+            if ((closest - ear).sqrMagnitude > FlybyRadius * FlybyRadius) return;
+            var me = JUTPS.JUGameManager.PlayerController;
+            if (me != null && (target - (me.transform.position + Vector3.up)).sqrMagnitude < 4f) return;
+            if ((from - ear).sqrMagnitude < 36f && life < 0.05f) return;   // fired from beside the player
+            passed = true;
+            Railbound.Feel.CameraFeel.Flyby();
+            Railbound.Audio.GameSfx.PlayAt("bullet_whiz", closest, 0.9f, 25f);
+        }
+
         private void Update()
         {
             life += Time.deltaTime;
@@ -76,6 +96,7 @@ namespace Railbound.BR
                 Destroy(gameObject);
                 return;
             }
+            CheckFlyby(transform.position, transform.position + to.normalized * step);
             transform.position += to.normalized * step;
             transform.rotation = Quaternion.LookRotation(to.normalized);
         }

@@ -5,11 +5,12 @@ namespace Railbound.Audio
 {
     /// <summary>
     /// One-shot game sounds from Resources/Audio/Sonniss (see SOURCES.md there: those files may only exist in a private
-    /// repository). A missing clip is simply not played, so the game also builds without that folder.
+    /// repository) or Resources/Audio/CC0. A missing clip is simply not played, so the game also builds without them.
     /// </summary>
     public static class GameSfx
     {
-        private const string Folder = "Audio/Sonniss/";
+        // licensed clips first, then Creative Commons 0 ones
+        private static readonly string[] Folders = { "Audio/Sonniss/", "Audio/CC0/" };
         private const int Voices = 12;
 
         private static readonly Dictionary<string, AudioClip[]> cache = new Dictionary<string, AudioClip[]>();
@@ -37,13 +38,17 @@ namespace Railbound.Audio
         {
             if (cache.TryGetValue(name, out var found)) return found;
             var list = new List<AudioClip>();
-            var single = Resources.Load<AudioClip>(Folder + name);
-            if (single != null) list.Add(single);
-            for (int i = 1; ; i++)
+            foreach (var folder in Folders)
             {
-                var variant = Resources.Load<AudioClip>(Folder + name + "_" + i);
-                if (variant == null) break;
-                list.Add(variant);
+                var single = Resources.Load<AudioClip>(folder + name);
+                if (single != null) list.Add(single);
+                for (int i = 1; ; i++)
+                {
+                    var variant = Resources.Load<AudioClip>(folder + name + "_" + i);
+                    if (variant == null) break;
+                    list.Add(variant);
+                }
+                if (list.Count > 0) break;
             }
             return cache[name] = list.ToArray();
         }

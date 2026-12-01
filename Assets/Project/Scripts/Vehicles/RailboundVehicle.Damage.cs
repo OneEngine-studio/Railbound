@@ -197,6 +197,8 @@ namespace Railbound.Vehicles
             float impact = Mathf.Abs(Vector3.Dot(c.relativeVelocity, c.GetContact(0).normal));
             if (impact < 9f) return;
             nextCrashDamage = Time.time + 0.4f;
+            var me = JUGameManager.PlayerController;
+            if (me != null && SeatOf(me.gameObject) >= 0) Railbound.Feel.CameraFeel.Shake(c.GetContact(0).point, 12f + impact);
             ReportDamage((impact - 9f) * 14f, null, DamageCause.Crash);
         }
 
