@@ -63,9 +63,14 @@ namespace Railbound.UI
             foreach (var gun in guns)
             {
                 gun.Unlocked = true;
+                gun.ItemQuantity = Mathf.Max(1, gun.ItemQuantity);   // JU puts away an item it has none of
                 gun.BulletsAmounts = Mathf.Max(gun.BulletsAmounts, gun.BulletsPerMagazine);
+                // wait out a reload or a busy state, then switch (JU ignores a switch while reloading)
+                float w = 0f;
+                while ((pc.IsReloading || pc.IsRolling) && w < 4f) { w += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
                 pc.SwitchToItem(gun.ItemSwitchID);
                 yield return new WaitForSecondsRealtime(1.2f);
+                r.AppendLine($"switch to {gun.ItemName} (id {gun.ItemSwitchID}, unlocked {gun.Unlocked}, waited {w:0.0} s): holding {(pc.HoldableItemInUseRightHand != null ? pc.HoldableItemInUseRightHand.ItemName : "nothing")}, reloading {pc.IsReloading}, inventory id {inv.CurrentRightHandItemID}");
                 string n = gun.ItemName.Replace(" ", "");
                 yield return Shot(n + "_idle");
                 for (int i = 0; i < 4; i++) { gun.CanUseItem = true; gun.Shot(); yield return new WaitForSecondsRealtime(0.07f); }
