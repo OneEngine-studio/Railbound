@@ -211,11 +211,13 @@ namespace Railbound.BR
             {
                 var img = NewImage("Weapon", line, icon, new Color(1f, 1f, 1f, 0.9f));
                 img.preserveAspect = true;
+                if (feedSilhouette == null) { var sh = Shader.Find("Railbound/UI/Silhouette"); if (sh != null) feedSilhouette = new Material(sh); }
+                if (feedSilhouette != null) img.material = feedSilhouette;   // the icon's shape in white, as the weapon card shows it
                 var le = img.gameObject.AddComponent<LayoutElement>();
                 float aspect = icon.rect.height > 0f ? icon.rect.width / icon.rect.height : 2f;
                 le.preferredHeight = 20f; le.preferredWidth = Mathf.Clamp(20f * aspect, 20f, 70f);
             }
-            else FeedText(line, storm ? "" : FeedWeaponLabel(k.Weapon), Faint, 15f);
+            else FeedText(line, storm ? ">" : FeedWeaponLabel(k.Weapon), Faint, 15f);
             if (k.Headshot) FeedText(line, "HEAD", HeadGold, 15f);
             FeedText(line, victim, vc);
 
@@ -223,6 +225,7 @@ namespace Railbound.BR
             while (feed.Count > FeedMax) { Destroy(feed[feed.Count - 1].Rect.gameObject); feed.RemoveAt(feed.Count - 1); }
         }
 
+        private static Material feedSilhouette;
         private static readonly Color HeadGold = new Color(1f, 0.8f, 0.25f, 1f);
         private static readonly System.Collections.Generic.Dictionary<string, Sprite> feedIcons = new System.Collections.Generic.Dictionary<string, Sprite>();
 
