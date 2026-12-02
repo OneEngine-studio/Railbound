@@ -182,7 +182,7 @@ namespace Railbound.UI
                     var element = hover != null ? hover.GetComponentInChildren<Michsky.UI.Reach.SettingsElement>() : null;
                     if (element != null) element.onHover.Invoke();
                     yield return new WaitForSecondsRealtime(0.6f);
-                    var described = FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None).Where(t => t.text.Contains("damage each of your hits")).Select(t => t.name).FirstOrDefault();
+                    var described = FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None).Where(t => t != null && t.text != null && t.text.Contains("damage each of your hits")).Select(t => t.name).FirstOrDefault();
                     r.AppendLine($"hover on Damage Numbers: description shown = {described != null}");
                     yield return new WaitForEndOfFrame();
                     ScreenCapture.CaptureScreenshot(Path.Combine(dir, "settings_controls.png"));
