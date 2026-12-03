@@ -87,9 +87,32 @@ namespace Railbound.AI
         private void HandleDeath()
         {
             if (_hasDropped) return;
+            // a bot's copy on a client (BRNetBot switches this off there): the server drops the loot and announces it, so dropping
+            // here as well made a second, unsynced copy of every drop
+            if (!enabled) return;
 
             _hasDropped = true;
             DropLoot();
+            DropArmorPlate();
+        }
+
+        /// <summary>A bot that wore armor drops a plate; one that never had any drops one now and then.</summary>
+        [Tooltip("Chance that a bot that never wore armor drops a plate.")]
+        [SerializeField, Range(0f, 1f)] private float plateDropChance = 0.25f;
+
+        private void DropArmorPlate()
+        {
+            bool wore = GetComponent<BodyArmor>() != null;
+            if (!wore && Random.value >= plateDropChance) return;
+            Vector3 pos = Beside(-transform.forward);
+            var plate = ArmorPlatePickup.Create(pos, Quaternion.Euler(Random.Range(-10f, 10f), Random.Range(0f, 360f), Random.Range(-10f, 10f)), null, ArmorPlatePickup.LookFrom(ammoBoxPrefab, medkitPrefab));
+            IgnoreNearbyBodies(plate.gameObject);
+            Vector3 vel = Vector3.up * Mathf.Min(popUpForce, 2f) + (pos - transform.position).normalized * 0.6f;
+            Vector3 torque = new Vector3(Random.Range(-0.3f, 0.3f), Random.Range(-1f, 1f), Random.Range(-0.3f, 0.3f));
+            var rb = plate.GetComponent<Rigidbody>();
+            if (rb != null) { rb.velocity = vel; rb.angularVelocity = torque; }
+            plate.LootId = Railbound.BR.BRLootSync.ServerAnnounceDrop(Railbound.BR.BRLootSync.DropKind.Armor, plate.gameObject, vel, torque);
+            plate.Settle();
         }
 
         public void DropLoot()

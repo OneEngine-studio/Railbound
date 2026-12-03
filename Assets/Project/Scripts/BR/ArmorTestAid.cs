@@ -78,6 +78,23 @@ namespace Railbound.BR
             }
             player.DoDamage(5f);
             Debug.Log($"[ArmorTest server] no attacker, 5: armor {player.GetComponent<BodyArmor>().Armor:0} health {player.Health:0}");
+
+            // a bot walks onto a plate
+            yield return new WaitForSeconds(2f);
+            var plates = Object.FindObjectsByType<ArmorPlatePickup>(FindObjectsSortMode.None).Where(p => p.gameObject.activeInHierarchy && !p.IsPickedUp && p.LootId < 100000).ToList();
+            var walker = Object.FindObjectsByType<BRNetBot>(FindObjectsSortMode.None).Select(b => b.GetComponent<JUHealth>())
+                .Where(h => h != null && !h.IsDead && h.GetComponent<BodyArmor>() == null && h != bot).FirstOrDefault();
+            var target = walker != null ? plates.OrderBy(p => Vector3.Distance(p.transform.position, walker.transform.position)).FirstOrDefault() : null;
+            if (walker != null && target != null)
+            {
+                Vector3 spot = target.transform.position + Vector3.up * 0.1f;
+                walker.transform.position = spot;
+                var wrb = walker.GetComponent<Rigidbody>(); if (wrb != null) { wrb.position = spot; wrb.velocity = Vector3.zero; }
+                yield return new WaitForSeconds(1.5f);
+                var worn = walker.GetComponent<BodyArmor>();
+                Debug.Log($"[ArmorTest server] bot {walker.name} on plate {target.LootId}: its armor {(worn != null ? worn.Armor : 0f):0}, plate {(target == null || !target.gameObject.activeInHierarchy || target.IsPickedUp ? "taken" : "still there")}");
+            }
+            else Debug.Log("[ArmorTest server] no bot or plate for the bot pickup");
         }
 
         // ------------------------------------------------------------------ client
@@ -151,7 +168,7 @@ namespace Railbound.BR
                         .FirstOrDefault(b => b != null && !b.IsDead && b.GetComponent<BodyArmor>() != null && b.GetComponent<BodyArmor>().Armor > 0f);
                     if (armoredBot != null) r.AppendLine($"t={t:0.0}: the server armored bot {armoredBot.name}: armor {armoredBot.GetComponent<BodyArmor>().Armor:0}");
                 }
-                else if (shots < 4 && t >= nextShot && !armoredBot.IsDead)
+                else if (shots < 7 && t >= nextShot && !armoredBot.IsDead)
                 {
                     // hit it like a bullet of this player would (the server applies it, armor first)
                     nextShot = t + 2f;
@@ -166,8 +183,27 @@ namespace Railbound.BR
                     t += 1.6f;
                     r.AppendLine($"t={t:0.0}: shot {shots} at the armored bot: its armor {before:0} -> {ba.Armor:0}, health {hBefore:0} -> {armoredBot.Health:0} (tag {armoredBot.tag})");
                 }
-                if (lastH <= 85.5f && shots >= 3) break;
+                if (lastH <= 85.5f && shots >= 3 && armoredBot != null && armoredBot.IsDead) break;
             }
+            // the dead armored bot dropped a plate (announced by the server): take it
+            if (armoredBot != null && armoredBot.IsDead)
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                var drop = Object.FindObjectsByType<ArmorPlatePickup>(FindObjectsSortMode.None).Where(p => p.gameObject.activeInHierarchy && p.LootId >= 100000)
+                    .OrderBy(p => Vector3.Distance(p.transform.position, armoredBot.transform.position)).FirstOrDefault();
+                r.AppendLine($"plate dropped by the armored bot: {(drop != null ? $"id {drop.LootId}, {Vector3.Distance(drop.transform.position, armoredBot.transform.position):0.0} m from the body" : "none")}");
+                if (drop != null)
+                {
+                    float before = mine != null ? mine.Armor : 0f;
+                    Vector3 spot = drop.transform.position + Vector3.up * 0.1f;
+                    var nt = pc.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+                    if (nt != null && nt.IsSpawned && nt.CanCommitToTransform) nt.Teleport(spot, pc.transform.rotation, pc.transform.localScale); else pc.transform.position = spot;
+                    var body = pc.GetComponent<Rigidbody>(); if (body != null) { body.position = spot; body.velocity = Vector3.zero; }
+                    yield return new WaitForSecondsRealtime(2.5f);
+                    r.AppendLine($"took the dropped plate: armor {before:0} -> {(mine != null ? mine.Armor : 0f):0}, server {(net != null ? net.ServerArmor : -1f):0}");
+                }
+            }
+            yield return new WaitForSecondsRealtime(3f);
             r.AppendLine($"blue armor markers {Railbound.UI.CombatCrosshair.ArmorMarkers - markersBefore}, armor breaks shown {Railbound.UI.CombatCrosshair.ArmorBreaks - breaksBefore}");
             File.WriteAllText(Path.Combine(dir, "armor.txt"), r.ToString());
             Debug.Log("[ArmorTest] DONE\n" + r);

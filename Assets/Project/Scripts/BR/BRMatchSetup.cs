@@ -369,12 +369,7 @@ namespace Railbound.BR
         {
             if (count <= 0) return 0;
             // the plates borrow the material of another piece of loot (an HDRP material that is in the build) and tint it
-            Material look = null;
-            foreach (var prefab in new[] { AmmoBoxPrefab, MedkitPrefab })
-            {
-                var r = prefab != null ? prefab.GetComponentInChildren<MeshRenderer>(true) : null;
-                if (r != null && r.sharedMaterial != null) { look = r.sharedMaterial; break; }
-            }
+            Material look = ArmorPlatePickup.LookFrom(AmmoBoxPrefab, MedkitPrefab);
             Railbound.BR.BRNetHealth.ResetPlates();
             int placed = 0;
             for (int i = 0; i < count; i++)

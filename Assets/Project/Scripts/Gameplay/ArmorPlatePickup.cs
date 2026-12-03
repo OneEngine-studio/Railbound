@@ -19,6 +19,17 @@ namespace Railbound.Gameplay
 
         private float blockedAt = -9f, nextTry;
 
+        /// <summary>The first material found on these loot prefabs (an HDRP material that is in the build), to tint for the plate.</summary>
+        public static Material LookFrom(params GameObject[] prefabs)
+        {
+            foreach (var prefab in prefabs)
+            {
+                var r = prefab != null ? prefab.GetComponentInChildren<MeshRenderer>(true) : null;
+                if (r != null && r.sharedMaterial != null) return r.sharedMaterial;
+            }
+            return null;
+        }
+
         public static ArmorPlatePickup Create(Vector3 at, Quaternion rotation, Transform parent, Material look)
         {
             var go = new GameObject("Armor Plate");
@@ -81,6 +92,7 @@ namespace Railbound.Gameplay
         private void Touched(Collider other)
         {
             if (IsPickedUp || Time.time < nextTry) return;
+            if (TryBot(other)) return;
             if (!PickupAuthority.TryGetLocalCollector(other, out var collector)) return;
             nextTry = Time.time + 0.25f;
 
@@ -92,6 +104,24 @@ namespace Railbound.Gameplay
             IsPickedUp = true;
             Railbound.Audio.PickupSound.Play(collector.gameObject);
             Destroy(gameObject, 0.05f);
+        }
+
+        // a bot walking over a plate puts it on too (where health is decided: the server, or offline play)
+        private bool TryBot(Collider other)
+        {
+            var character = other != null ? other.GetComponentInParent<JUTPS.JUCharacterController>() : null;
+            if (character == null || character.IsDead) return false;
+            bool networkBot = character.GetComponent<Railbound.BR.BRNetBot>() != null;
+            bool offlineBot = !networkBot && !character.IsRemotePuppet && character != JUTPS.JUGameManager.PlayerController && character.GetComponent<JUNetworkPlayer>() == null
+                              && (Unity.Netcode.NetworkManager.Singleton == null || !Unity.Netcode.NetworkManager.Singleton.IsListening);
+            if (!networkBot && !offlineBot) return false;
+            nextTry = Time.time + 0.25f;
+            if (!BodyArmor.Authoritative) return true;   // a bot's copy on a client: the server decides
+            var armor = BodyArmor.GetOrAdd(character.gameObject);
+            if (!armor.AddPlate()) return true;
+            IsPickedUp = true;
+            Destroy(gameObject, 0.05f);   // the loot sync tells every client it is gone
+            return true;
         }
 
         /// <summary>The trigger sits on a child, so it forwards to the plate.</summary>
