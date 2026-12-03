@@ -18,8 +18,8 @@ namespace Railbound.BR
     /// </summary>
     public class BRMatchHUD : MonoBehaviour
     {
-        private static readonly Color Dim = new Color(1f, 1f, 1f, 0.6f);
-        private static readonly Color Faint = new Color(1f, 1f, 1f, 0.28f);
+        private static readonly Color Dim = Railbound.UI.Kit.RBTheme.TextDim;   // RB UI Kit
+        private static readonly Color Faint = Railbound.UI.Kit.RBTheme.TextFaint;
         private const float FeedLife = 7f;
         private const int FeedMax = 5;
         private const float DeathScreenSeconds = 4.5f;
@@ -41,7 +41,7 @@ namespace Railbound.BR
         private TextMeshProUGUI standingsCount;
         private readonly List<CanvasGroup> standingsFade = new List<CanvasGroup>();
         private const int StandingsShown = 12;
-        private static readonly Color Gold = new Color(1f, 0.75f, 0.25f, 1f);
+        private static readonly Color Gold = Railbound.UI.Kit.RBTheme.Signal;   // the winner's row and "you"
         private float localSurvived;          // match seconds at which the local player was eliminated
         private RectTransform feedRoot;
         private TMP_FontAsset fontBold, fontSemi;
@@ -551,7 +551,7 @@ namespace Railbound.BR
             var spec = NewRect("Spectate", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(1100, 150));
             spectateGroup = spec.gameObject.AddComponent<CanvasGroup>(); spectateGroup.alpha = 0f;
             var sbg = NewImage("Shade", spec, MakeGradient(), new Color(0, 0, 0, 0.75f)); Stretch(sbg.rectTransform);
-            var sl = NewText("Label", spec, "SPECTATING", 18, fontSemi, Dim, 12f, TextAlignmentOptions.Center);
+            var sl = NewText("Label", spec, "SPECTATING", 18, fontSemi, Railbound.UI.Kit.RBTheme.Signal, 12f, TextAlignmentOptions.Center);
             var slr = sl.rectTransform; slr.anchorMin = slr.anchorMax = new Vector2(0.5f, 0.5f); slr.pivot = new Vector2(0.5f, 0.5f); slr.anchoredPosition = new Vector2(0, 40); slr.sizeDelta = new Vector2(800, 28);
             spectateName = NewText("Name", spec, "", 46, fontBold, Color.white, 10f, TextAlignmentOptions.Center);
             var snr = spectateName.rectTransform; snr.anchorMin = snr.anchorMax = new Vector2(0.5f, 0.5f); snr.pivot = new Vector2(0.5f, 0.5f); snr.anchoredPosition = new Vector2(0, 2); snr.sizeDelta = new Vector2(1000, 60);
@@ -584,12 +584,12 @@ namespace Railbound.BR
             var end = NewRect("End", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             endGroup = end.gameObject.AddComponent<CanvasGroup>(); endGroup.alpha = 0f;
             var endCanvas = end.gameObject.AddComponent<Canvas>(); endCanvas.overrideSorting = true; endCanvas.sortingOrder = 205;   // above the target indicators
-            var dim = NewImage("Dim", end, px, new Color(0, 0, 0, 0.62f)); Stretch(dim.rectTransform);
+            var dim = NewImage("Dim", end, px, Railbound.UI.Kit.RBTheme.WithAlpha(Railbound.UI.Kit.RBTheme.InkSolid, 0.7f)); Stretch(dim.rectTransform);
             // the title, tiles, rewards and buttons; moved left when the standings are shown beside them
             endMain = NewRect("Main", end, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             endTitle = NewText("Title", endMain, "", 110, fontBold, Color.white, 26f, TextAlignmentOptions.Center);
             var et = endTitle.rectTransform; et.anchorMin = et.anchorMax = new Vector2(0.5f, 0.5f); et.pivot = new Vector2(0.5f, 0.5f); et.anchoredPosition = new Vector2(0, 90); et.sizeDelta = new Vector2(1500, 140);
-            var rule = NewImage("Rule", endMain, px, new Color(1, 1, 1, 0.4f)); var rr = rule.rectTransform;
+            var rule = NewImage("Rule", endMain, px, Railbound.UI.Kit.RBTheme.Signal); var rr = rule.rectTransform;
             rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 0.5f); rr.pivot = new Vector2(0.5f, 0.5f); rr.anchoredPosition = new Vector2(0, 14); rr.sizeDelta = new Vector2(520, 2);
             endWinner = NewText("Winner", endMain, "", 30, fontSemi, Dim, 10f, TextAlignmentOptions.Center); endWinner.richText = true;
             var ew = endWinner.rectTransform; ew.anchorMin = ew.anchorMax = new Vector2(0.5f, 0.5f); ew.pivot = new Vector2(0.5f, 0.5f); ew.anchoredPosition = new Vector2(0, -26); ew.sizeDelta = new Vector2(1200, 44);
@@ -624,8 +624,8 @@ namespace Railbound.BR
         private void BuildStandings(RectTransform end)
         {
             var panel = NewRect("Standings", end, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-70f, 10f), new Vector2(390f, 34f * (StandingsShown + 2) + 74f));
-            var bg = NewImage("Bg", panel, px, new Color(0f, 0f, 0f, 0.5f)); Stretch(bg.rectTransform);
-            var edge = NewImage("Edge", panel, px, new Color(1f, 1f, 1f, 0.35f)); var er = edge.rectTransform;
+            var bg = NewImage("Bg", panel, px, Railbound.UI.Kit.RBTheme.Ink); Stretch(bg.rectTransform);
+            var edge = NewImage("Edge", panel, px, Railbound.UI.Kit.RBTheme.Signal); var er = edge.rectTransform;
             er.anchorMin = new Vector2(0f, 1f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(0.5f, 1f); er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(0f, 2f);
             var title = NewText("Title", panel, "STANDINGS", 24, fontBold, Color.white, 8f, TextAlignmentOptions.Left);
             Place(title.rectTransform, new Vector2(20f, -14f), new Vector2(240f, 30f));
@@ -675,8 +675,8 @@ namespace Railbound.BR
                 var r = table[i];
                 if (r.Local)
                 {
-                    var hl = NewImage("Mine", row, px, new Color(1f, 1f, 1f, 0.14f)); Stretch(hl.rectTransform);
-                    var bar = NewImage("Bar", row, px, Color.white); var br = bar.rectTransform;
+                    var hl = NewImage("Mine", row, Railbound.UI.Kit.RBTheme.FadeRight, Railbound.UI.Kit.RBTheme.SignalSoft); Stretch(hl.rectTransform);   // you: amber edge and wash
+                    var bar = NewImage("Bar", row, px, Railbound.UI.Kit.RBTheme.Signal); var br = bar.rectTransform;
                     br.anchorMin = new Vector2(0f, 0f); br.anchorMax = new Vector2(0f, 1f); br.pivot = new Vector2(0f, 0.5f); br.anchoredPosition = Vector2.zero; br.sizeDelta = new Vector2(3f, 0f);
                 }
                 else if ((i & 1) == 0)
@@ -725,8 +725,8 @@ namespace Railbound.BR
         private TextMeshProUGUI ResultTile(RectTransform parent, string label, float x)
         {
             var tile = NewRect(label + " Tile", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -118), new Vector2(210, 100));
-            var bg = NewImage("Bg", tile, px, new Color(0f, 0f, 0f, 0.5f)); Stretch(bg.rectTransform);
-            var edge = NewImage("Edge", tile, px, new Color(1f, 1f, 1f, 0.35f)); var er = edge.rectTransform;
+            var bg = NewImage("Bg", tile, px, Railbound.UI.Kit.RBTheme.Ink); Stretch(bg.rectTransform);
+            var edge = NewImage("Edge", tile, px, Railbound.UI.Kit.RBTheme.LineStrong); var er = edge.rectTransform;
             er.anchorMin = new Vector2(0f, 1f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(0.5f, 1f); er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(0f, 2f);
             var value = NewText("Value", tile, "", 48, fontBold, Color.white, 2f, TextAlignmentOptions.Center);
             var vr = value.rectTransform; vr.anchorMin = vr.anchorMax = new Vector2(0.5f, 0.5f); vr.pivot = new Vector2(0.5f, 0.5f); vr.anchoredPosition = new Vector2(0, 12); vr.sizeDelta = new Vector2(200, 60);
@@ -738,18 +738,19 @@ namespace Railbound.BR
         private Button ResultButton(RectTransform parent, string label, Vector2 pos, bool primary, UnityEngine.Events.UnityAction onClick, Vector2? size = null, float fontSize = 22f)
         {
             var r = NewRect(label + " Button", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size ?? new Vector2(320, 58));
-            var bg = NewImage("Bg", r, px, primary ? Color.white : new Color(1f, 1f, 1f, 0.14f)); Stretch(bg.rectTransform);
+            // RB UI Kit: the primary action is amber with dark text, the others ink
+            var bg = NewImage("Bg", r, px, primary ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.InkRaised); Stretch(bg.rectTransform);
             bg.raycastTarget = true;
             var btn = r.gameObject.AddComponent<Button>();
             btn.targetGraphic = bg;
             var colors = btn.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = primary ? new Color(0.82f, 0.82f, 0.82f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
-            colors.pressedColor = primary ? new Color(0.6f, 0.6f, 0.6f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
+            colors.highlightedColor = primary ? new Color(1.12f, 1.1f, 1.06f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
+            colors.pressedColor = primary ? new Color(0.88f, 0.84f, 0.78f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
             colors.fadeDuration = 0.08f;
             btn.colors = colors;
             btn.onClick.AddListener(onClick);
-            var txt = NewText("Label", r, label, fontSize, fontBold, primary ? Color.black : Color.white, 8f, TextAlignmentOptions.Center);
+            var txt = NewText("Label", r, label, fontSize, fontBold, primary ? Railbound.UI.Kit.RBTheme.OnSignal : Railbound.UI.Kit.RBTheme.Text, 8f, TextAlignmentOptions.Center);
             Stretch(txt.rectTransform);
             return btn;
         }

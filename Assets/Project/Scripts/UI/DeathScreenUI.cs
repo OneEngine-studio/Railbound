@@ -145,7 +145,7 @@ namespace Railbound.UI
             title = NewText("Title", content, "ELIMINATED", 96, fontBold, Color.white, 46f, TextAlignmentOptions.Center);
             var tr = title.rectTransform; tr.anchorMin = tr.anchorMax = new Vector2(0.5f, 0.5f); tr.pivot = new Vector2(0.5f, 0.5f); tr.anchoredPosition = new Vector2(0, 60); tr.sizeDelta = new Vector2(1000, 120);
 
-            var ruleGo = NewImage("Rule", content, px, new Color(1, 1, 1, 0.35f)); rule = ruleGo.rectTransform;
+            var ruleGo = NewImage("Rule", content, px, Kit.RBTheme.Signal); rule = ruleGo.rectTransform;   // RB UI Kit accent
             rule.anchorMin = rule.anchorMax = new Vector2(0.5f, 0.5f); rule.pivot = new Vector2(0.5f, 0.5f); rule.anchoredPosition = new Vector2(0, -12); rule.sizeDelta = new Vector2(0, 2);
 
             countdown = NewText("Countdown", content, "", 22, fontSemi, Dim, 8f, TextAlignmentOptions.Center); countdown.richText = true;
@@ -154,7 +154,7 @@ namespace Railbound.UI
             // thin countdown line
             var track = NewImage("Track", content, px, new Color(1, 1, 1, 0.16f)); var trr = track.rectTransform;
             trr.anchorMin = trr.anchorMax = new Vector2(0.5f, 0.5f); trr.pivot = new Vector2(0.5f, 0.5f); trr.anchoredPosition = new Vector2(0, -92); trr.sizeDelta = new Vector2(360, 2);
-            var f = NewImage("Fill", track.rectTransform, px, Color.white); fill = f.rectTransform; fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(1, 1); fill.pivot = new Vector2(0, 0.5f); fill.offsetMin = fill.offsetMax = Vector2.zero;
+            var f = NewImage("Fill", track.rectTransform, px, Kit.RBTheme.Signal); fill = f.rectTransform; fill.anchorMin = new Vector2(0, 0); fill.anchorMax = new Vector2(1, 1); fill.pivot = new Vector2(0, 0.5f); fill.offsetMin = fill.offsetMax = Vector2.zero;
 
             // details inside the bottom bar
             stats = NewText("Stats", root, "", 18, fontSemi, Dim, 6f, TextAlignmentOptions.Left); stats.richText = true;
