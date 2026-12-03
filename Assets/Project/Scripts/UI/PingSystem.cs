@@ -178,7 +178,7 @@ namespace Railbound.UI
         // two markers at about the same place (most often both held to one screen edge): the later one moves aside
         private void Unstack()
         {
-            const float gap = 46f;
+            const float gap = 66f;   // the icon and a two-line label
             var placed = new List<RectTransform>();
             foreach (var p in Pings)
             {
