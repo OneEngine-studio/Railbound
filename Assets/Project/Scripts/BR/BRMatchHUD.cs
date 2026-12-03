@@ -59,8 +59,11 @@ namespace Railbound.BR
         private BRParticipant spectateTarget;
         private float nextTargetPick;
 
+        public static BRMatchHUD Instance { get; private set; }
+
         private void Awake()
         {
+            Instance = this;
             fontBold = FindFont("Rajdhani-Bold") ?? TMP_Settings.defaultFontAsset;
             fontSemi = FindFont("Rajdhani-SemiBold") ?? fontBold;
             px = MakePixel();
@@ -85,6 +88,7 @@ namespace Railbound.BR
 
         private void OnDestroy()
         {
+            if (Instance == this) Instance = null;
             Spectated = null;
             if (canvas != null) Destroy(canvas.gameObject);
         }
@@ -512,14 +516,12 @@ namespace Railbound.BR
             rootGroup = cgo.GetComponent<CanvasGroup>(); rootGroup.blocksRaycasts = false; rootGroup.interactable = false;
             var root = (RectTransform)cgo.transform;
 
-            // ---- top centre, under the compass: alive / kills (the zone card on the left already shows the storm timer)
-            var hud = NewRect("Hud", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -92), new Vector2(360, 90));
+            // ---- top centre: compass, then ALIVE / KILLS / ZONE in one strip, then the zone status line (RB UI Kit)
+            var hud = NewRect("Hud", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(700, 200));
             hudGroup = hud.gameObject.AddComponent<CanvasGroup>();
-            var plate = NewImage("Plate", hud, px, new Color(0f, 0f, 0f, 0.5f)); Stretch(plate.rectTransform);   // keeps the numbers readable over a bright sky
-            aliveNum = StatBlock(hud, "ALIVE", new Vector2(-92, 0), out _);
-            killsNum = StatBlock(hud, "KILLS", new Vector2(92, 0), out _);
-            var divider = NewImage("Divider", hud, px, Faint); var dr = divider.rectTransform;
-            dr.anchorMin = dr.anchorMax = new Vector2(0.5f, 1f); dr.pivot = new Vector2(0.5f, 1f); dr.anchoredPosition = new Vector2(0, -8); dr.sizeDelta = new Vector2(2, 64);
+            var top = Railbound.UI.Hud.RBHudTop.Create(hud);
+            aliveNum = top.AliveNumber;
+            killsNum = top.KillsNumber;
 
 
             // ---- top right: killfeed

@@ -103,6 +103,7 @@ namespace Railbound.UI
 
         private void LateUpdate()
         {
+            if (Hud.RBHudVitals.Active) { if (group != null) group.alpha = 0f; return; }   // the new vitals panel shows the plates
             if (card == null || slots == null) FindCard();
             var pc = JUGameManager.PlayerController;
             var armor = pc != null ? pc.GetComponent<BodyArmor>() : null;

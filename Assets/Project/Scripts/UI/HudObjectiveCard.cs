@@ -35,7 +35,7 @@ namespace Railbound.UI
         void Update()
         {
             var zm = BRZoneManager.Instance;
-            bool visible = zm != null && zm.PhaseCount > 0;
+            bool visible = zm != null && zm.PhaseCount > 0 && !Hud.RBHudTop.Active;   // the top strip shows the zone now
             _group.alpha = Mathf.MoveTowards(_group.alpha, visible ? 1f : 0f, Time.unscaledDeltaTime * fadeSpeed);
             if (!visible) return;
 

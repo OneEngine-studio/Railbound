@@ -150,7 +150,7 @@ namespace Railbound.UI
             if (Map1MiniMapController.Instance != null) Map1MiniMapController.Instance.RemoveMarker(1000 + p.Id);
         }
 
-        private static Color ColorOf(Kind k) => k == Kind.Enemy ? EnemyColor : k == Kind.Loot ? LootColor : PlainColor;
+        public static Color ColorOf(Kind k) => k == Kind.Enemy ? EnemyColor : k == Kind.Loot ? LootColor : PlainColor;
 
         private void Refresh()
         {
