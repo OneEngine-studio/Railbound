@@ -144,7 +144,7 @@ namespace Railbound.BR
             if (c == null) return;
 
             // the elimination screen owns the whole view while it is up
-            hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, DeathScreenUI.IsShowing ? 0f : 1f, Time.unscaledDeltaTime * 4f);
+            hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, DeathScreenUI.IsShowing || endShown ? 0f : 1f, Time.unscaledDeltaTime * 4f);
 
             UpdateCounters(c);
             UpdateCenterMessage(c);
@@ -283,7 +283,7 @@ namespace Railbound.BR
         // ================================================================= spectator
         private void UpdateSpectator(BRMatchCoordinator c)
         {
-            bool spectating = eliminatedLocally && !deathSequenceRunning;
+            bool spectating = eliminatedLocally && !deathSequenceRunning && !endShown;   // the results take over from it
             spectateGroup.alpha = Mathf.MoveTowards(spectateGroup.alpha, spectating ? 1f : 0f, Time.unscaledDeltaTime * 4f);
 
             // the buttons only take clicks while the bar is visible (the root group blocks everything else)
@@ -397,6 +397,7 @@ namespace Railbound.BR
                 int listed = FillStandings(c);
                 standingsRows.parent.gameObject.SetActive(listed > 1);
                 endMain.anchoredPosition = new Vector2(listed > 1 ? -215f : 0f, 0f);
+                HideOtherScreens();
 
                 // XP and coins for this match. On a dedicated server the SERVER reports the result to Nakama and Nakama pays it: this screen
                 // only waits for that payment and shows it (the lobby plays the level-up popup if it moved the player up a level).
@@ -578,7 +579,7 @@ namespace Railbound.BR
             var end = NewRect("End", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             endGroup = end.gameObject.AddComponent<CanvasGroup>(); endGroup.alpha = 0f;
             var endCanvas = end.gameObject.AddComponent<Canvas>(); endCanvas.overrideSorting = true; endCanvas.sortingOrder = 205;   // above the target indicators
-            var dim = NewImage("Dim", end, px, new Color(0, 0, 0, 0.55f)); Stretch(dim.rectTransform);
+            var dim = NewImage("Dim", end, px, new Color(0, 0, 0, 0.62f)); Stretch(dim.rectTransform);
             // the title, tiles, rewards and buttons; moved left when the standings are shown beside them
             endMain = NewRect("Main", end, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             endTitle = NewText("Title", endMain, "", 110, fontBold, Color.white, 26f, TextAlignmentOptions.Center);
@@ -684,7 +685,20 @@ namespace Railbound.BR
                 Cell(row, r.Kills.ToString(), 0f, 70f, r.Kills > 0 ? Color.white : Faint, fontBold, 20, TextAlignmentOptions.Right, 300f);
             }
             standingsCount.text = table.Count + " PLAYERS";
+            // the panel ends under the last row
+            var panel = (RectTransform)standingsRows.parent;
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, 78f - y + 14f);
             return table.Count;
+        }
+
+        // the rest of the game's screen UI (weapon and ammo, minimap, zone, objective markers) would show through the results
+        private void HideOtherScreens()
+        {
+            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (cv == null || !cv.enabled || !cv.isRootCanvas || cv == canvas || cv.renderMode == RenderMode.WorldSpace) continue;
+                cv.enabled = false;
+            }
         }
 
         /// <summary>Test aid: the results screen is up and the standings have come in.</summary>
