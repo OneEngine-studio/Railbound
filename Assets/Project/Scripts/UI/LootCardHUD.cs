@@ -185,7 +185,7 @@ namespace Railbound.UI
         {
             var entry = EntryOf(it);
             var heldItem = pc.WeaponInUseRightHand != null ? (JUItem)pc.WeaponInUseRightHand : pc.HoldableItemInUseRightHand;
-            var held = heldItem != null && heldItem != it ? EntryOf(heldItem) : null;
+            var held = heldItem != null && heldItem != it && heldItem.ItemName != it.ItemName ? EntryOf(heldItem) : null;   // no comparison with the same gun
             bool owned = false;
             if (inv.AllHoldableItems != null)
                 foreach (var h in inv.AllHoldableItems) if (h != null && h.Unlocked && h.ItemName == it.ItemName) { owned = true; break; }
@@ -208,14 +208,16 @@ namespace Railbound.UI
             if (it is Weapon w)
             {
                 int rounds = Mathf.Max(0, w.BulletsAmounts) + Mathf.Max(0, w.TotalBullets);
-                ammo.text = owned ? "<color=#FFFFFF>+" + rounds + "</color>  ROUNDS FOR YOUR " + title.text
+                ammo.text = owned && rounds == 0 ? "EMPTY: NO ROUNDS IN IT"
+                          : owned ? "<color=#FFFFFF>+" + rounds + "</color>  ROUNDS FOR YOUR " + title.text
                                   : "LOADED <color=#FFFFFF>" + w.BulletsAmounts + "</color>   SPARE <color=#FFFFFF>" + w.TotalBullets + "</color>";
             }
             else if (throwable) ammo.text = "x <color=#FFFFFF>" + Mathf.Max(1, it.ItemQuantity) + "</color>";
             else ammo.text = entry != null && entry.isMelee ? "CLOSE QUARTERS" : "";
 
             key.text = PlayerKeys.ActionKeyLabel("Pickup", "F");
-            action.text = owned && it is Weapon ? "TAKE THE AMMO" : "PICK UP";
+            bool empty = it is Weapon ew && ew.BulletsAmounts + ew.TotalBullets <= 0;
+            action.text = owned && it is Weapon ? (empty ? "PICK UP" : "TAKE THE AMMO") : "PICK UP";
             // rows that do not apply collapse: the card is as tall as its content
             int shown = 0; foreach (var r in rows) if (r.root.activeSelf) shown++;
             float shift = (rows.Length - shown) * 30f;
