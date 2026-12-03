@@ -131,8 +131,8 @@ Switching tabs closes the previous screen for good (B1).
 |---|---|---|
 | 0 | Bugs that are not part of a redesign: B1, B4, B5, B6, B8 (done, 56d84d22: checked with `-lobbytour` and the map test) | `-lobbytour`, map test |
 | 1 | RB UI Kit (tokens, widgets, key caps, sounds) in `UI/Kit` (done, 56ff3b07 + 049ffd6a: `-uikit` sheet checked over the lobby and a match) | screenshot of the widget sheet |
-| 2 | HUD: top strip, compass, minimap, vitals, weapon card, abilities, kill feed, toasts (done, 67590673..5358f3c8: ping, armor and fx tests; toasts only by code) | `-uisurvey` + combat test aids |
-| 3 | HUD: full map, death, spectate, results, pause | map / standings tests |
+| 2 | HUD: top strip, compass, minimap, vitals, weapon card, abilities, kill feed, toasts (done, 67590673..5358f3c8: ping, armor and fx tests; toasts seen in the armor test's log) | `-uisurvey` + combat test aids |
+| 3 | HUD: full map, death, spectate, results (done, 1c00adbf + a4c3f192: `-matchscreens` and standings tests); pause is the Reach pack's scene UI, moved to phase 6 | map / standings tests |
 | 4 | Lobby shell (top bar, footer, tab switching) | `-lobbytour` |
 | 5 | Lobby screens: PLAY, OPERATORS, BATTLE PASS, STORE, then the rest | `-lobbytour` |
 | 6 | Motion and sound pass, reduce-motion and UI-scale settings | play test by you |
