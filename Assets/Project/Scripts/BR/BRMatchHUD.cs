@@ -694,6 +694,7 @@ namespace Railbound.BR
         // the rest of the game's screen UI (weapon and ammo, minimap, zone, objective markers) would show through the results
         private void HideOtherScreens()
         {
+            if (feedRoot != null) feedRoot.gameObject.SetActive(false);   // the last kill would stay over the standings
             foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
                 if (cv == null || !cv.enabled || !cv.isRootCanvas || cv == canvas || cv.renderMode == RenderMode.WorldSpace) continue;
