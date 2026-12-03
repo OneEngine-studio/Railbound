@@ -86,6 +86,7 @@ namespace Railbound.UI
             }
             r.AppendLine($"after a fourth ping: {pings.Pings.Count} kept: {string.Join(", ", pings.Pings.Select(p => p.Kind.ToString()))}");
             yield return new WaitForSecondsRealtime(0.6f);
+            r.AppendLine("marker positions: " + pings.MarkerPositions());
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "pings_screen.png"));
             yield return new WaitForSecondsRealtime(0.5f);
 

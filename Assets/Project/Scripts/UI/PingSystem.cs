@@ -176,6 +176,14 @@ namespace Railbound.UI
         }
 
         // two markers at about the same place (most often both held to one screen edge): the later one moves aside
+        /// <summary>Test aid: each ping's marker position on the 1920 x 1080 canvas.</summary>
+        public string MarkerPositions()
+        {
+            var parts = new List<string>();
+            foreach (var p in Pings) if (views.TryGetValue(p.Id, out var v)) parts.Add($"{p.Kind}@{v.root.anchoredPosition.ToString("F0")}");
+            return string.Join(" ", parts) + $" (canvas scale {canvas.scaleFactor:0.00}, screen {Screen.width}x{Screen.height})";
+        }
+
         private void Unstack()
         {
             const float gap = 66f;   // the icon and a two-line label
