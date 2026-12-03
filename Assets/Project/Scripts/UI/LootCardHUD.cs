@@ -112,9 +112,8 @@ namespace Railbound.UI
             var edge = Img("Edge", card, new Color(1f, 1f, 1f, 0.5f)).rectTransform;
             edge.anchorMin = new Vector2(0f, 1f); edge.anchorMax = new Vector2(1f, 1f); edge.pivot = new Vector2(0.5f, 1f); edge.sizeDelta = new Vector2(0f, 2f); edge.anchoredPosition = Vector2.zero;
 
-            cls = Text("Class", card, 13, semi, Dim, 6f, TextAlignmentOptions.Left, new Vector2(18f, -14f), new Vector2(200f, 18f));
-            title = Text("Name", card, 30, bold, Color.white, 4f, TextAlignmentOptions.Left, new Vector2(18f, -30f), new Vector2(230f, 36f));
-            title.overflowMode = TextOverflowModes.Ellipsis;
+            cls = Text("Class", card, 14, semi, Dim, 6f, TextAlignmentOptions.Left, new Vector2(18f, -14f), new Vector2(200f, 18f));
+            title = Text("Name", card, 30, bold, Color.white, 4f, TextAlignmentOptions.Left, new Vector2(18f, -30f), new Vector2(230f, 42f));
             var chipRect = Rect("Chip", card, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -18f), new Vector2(66f, 20f));
             chipBg = Img("Bg", chipRect, Color.white); Fill(chipBg.rectTransform);
             chip = Text("Text", chipRect, 12, bold, Color.black, 5f, TextAlignmentOptions.Center, Vector2.zero, Vector2.zero);
@@ -126,7 +125,7 @@ namespace Railbound.UI
             string[] names = { "DAMAGE", "FIRE RATE", "MAGAZINE", "CONTROL" };
             for (int i = 0; i < rows.Length; i++) rows[i] = Row(names[i], -86f - i * 30f);
 
-            ammo = Text("Ammo", card, 15, semi, Dim, 4f, TextAlignmentOptions.MidlineLeft, new Vector2(18f, -208f), new Vector2(284f, 20f));
+            ammo = Text("Ammo", card, 16, semi, Dim, 4f, TextAlignmentOptions.MidlineLeft, new Vector2(18f, -208f), new Vector2(284f, 20f));
             ammo.richText = true;
             var keyRect = Rect("Key", card, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -234f), new Vector2(30f, 22f));
             Fill(Img("Bg", keyRect, new Color(1f, 1f, 1f, 0.9f)).rectTransform);
@@ -140,7 +139,7 @@ namespace Railbound.UI
             var r = new StatRow();
             var root = Rect(name, card, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, y), new Vector2(284f, 24f));
             r.root = root.gameObject;
-            r.label = Text("Label", root, 12, semi, Dim, 5f, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0f), new Vector2(90f, 24f));
+            r.label = Text("Label", root, 14, semi, Dim, 5f, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0f), new Vector2(90f, 24f));
             var track = Rect("Track", root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(92f, -9f), new Vector2(120f, 6f));
             Fill(Img("Bg", track, new Color(1f, 1f, 1f, 0.12f)).rectTransform);
             r.fill = Img("Fill", track, Color.white).rectTransform;
@@ -148,8 +147,8 @@ namespace Railbound.UI
             r.tickImage = Img("Held", track, new Color(1f, 0.75f, 0.25f, 1f));
             r.tick = r.tickImage.rectTransform;
             r.tick.anchorMin = r.tick.anchorMax = new Vector2(0f, 0.5f); r.tick.pivot = new Vector2(0.5f, 0.5f); r.tick.sizeDelta = new Vector2(2f, 14f);
-            r.value = Text("Value", root, 15, bold, Color.white, 2f, TextAlignmentOptions.MidlineRight, new Vector2(214f, 0f), new Vector2(36f, 24f));
-            r.delta = Text("Delta", root, 13, bold, Better, 2f, TextAlignmentOptions.MidlineRight, new Vector2(250f, 0f), new Vector2(34f, 24f));
+            r.value = Text("Value", root, 17, bold, Color.white, 2f, TextAlignmentOptions.MidlineRight, new Vector2(214f, 0f), new Vector2(36f, 24f));
+            r.delta = Text("Delta", root, 14, bold, Better, 2f, TextAlignmentOptions.MidlineRight, new Vector2(250f, 0f), new Vector2(34f, 24f));
             return r;
         }
 
@@ -193,7 +192,7 @@ namespace Railbound.UI
 
             title.text = (entry != null ? entry.displayName : it.ItemName).ToUpperInvariant();
             bool throwable = it is ThrowableItem;
-            cls.text = entry != null ? WeaponCatalogAsset.CategoryName(entry.category).ToUpperInvariant() : throwable ? "THROWABLE" : "ITEM";
+            cls.text = entry != null ? ClassName(entry.category) : throwable ? "THROWABLE" : "ITEM";
             chip.text = owned ? "CARRIED" : "NEW";
             chipBg.color = owned ? new Color(1f, 1f, 1f, 0.25f) : Color.white;
             chip.color = owned ? Color.white : Color.black;
@@ -224,6 +223,18 @@ namespace Railbound.UI
             key.transform.parent.GetComponent<RectTransform>().anchoredPosition = new Vector2(18f, -234f + shift);
             action.rectTransform.anchoredPosition = new Vector2(58f, -234f + shift);
             card.sizeDelta = new Vector2(320f, 262f - shift);
+        }
+
+        private static string ClassName(WeaponCategory c)
+        {
+            switch (c)
+            {
+                case WeaponCategory.Pistol: return "PISTOL";
+                case WeaponCategory.Smg: return "SUBMACHINE GUN";
+                case WeaponCategory.Shotgun: return "SHOTGUN";
+                case WeaponCategory.Sniper: return "SNIPER RIFLE";
+                default: return "MELEE";
+            }
         }
 
         private void SetRow(StatRow r, bool on, string name, float value, float max, float heldValue, string fmt, bool higherIsBetter)
