@@ -130,6 +130,40 @@ namespace Railbound.UI
                 yield return Shot("4b_landing_later");
             }
 
+            // 3b. calibration: rows of patches 6 m ahead. Top row alpha blended (dust), bottom row additive (glow); left to right the
+            // colour is 0.02, 0.05, 0.1, 0.2, 0.4, 0.8 through _UnlitColor (white vertex colour), then 0.4 through vertex colour only.
+            {
+                var src = Feel.GroundFx.Source;
+                r.AppendLine($"fx source material: {(src != null ? src.name + " / " + src.shader.name + " keywords " + string.Join(",", src.shaderKeywords) : "none")}");
+                Look(pc.transform.eulerAngles.y, 0f);
+                yield return new WaitForSecondsRealtime(0.5f);
+                var cam = Camera.main;
+                var made = new System.Collections.Generic.List<GameObject>();
+                float[] levels = { 0.02f, 0.05f, 0.1f, 0.2f, 0.4f, 0.8f, -0.4f };
+                for (int row = 0; row < 2; row++)
+                    for (int i = 0; i < levels.Length; i++)
+                    {
+                        var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                        Destroy(q.GetComponent<Collider>());
+                        q.transform.position = cam.transform.position + cam.transform.forward * 6f + cam.transform.right * ((i - 3) * 0.75f) + cam.transform.up * (row == 0 ? 0.45f : -0.45f);
+                        q.transform.rotation = Quaternion.LookRotation(cam.transform.forward);
+                        q.transform.localScale = Vector3.one * 0.6f;
+                        var m = Feel.GroundFx.MakeMaterial("Calib", row == 1, Texture2D.whiteTexture);
+                        float lv = Mathf.Abs(levels[i]);
+                        if (levels[i] > 0f) m.SetColor("_UnlitColor", new Color(lv, lv, lv, 0.5f));
+                        var mesh = Instantiate(q.GetComponent<MeshFilter>().sharedMesh);
+                        var cols = new Color[mesh.vertexCount];
+                        for (int k = 0; k < cols.Length; k++) cols[k] = levels[i] > 0f ? Color.white : new Color(lv, lv, lv, 0.5f);
+                        mesh.colors = cols;
+                        q.GetComponent<MeshFilter>().sharedMesh = mesh;
+                        q.GetComponent<MeshRenderer>().sharedMaterial = m;
+                        made.Add(q);
+                    }
+                yield return new WaitForSecondsRealtime(0.3f);
+                yield return Shot("4c_calibration");
+                foreach (var q in made) Destroy(q);
+            }
+
             // 4. the storm wall from 12 m inside it, looking out
             var zone = BR.BRZoneManager.Instance;
             if (zone != null)
