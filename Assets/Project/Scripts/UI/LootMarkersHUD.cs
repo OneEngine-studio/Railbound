@@ -131,7 +131,7 @@ namespace Railbound.UI
 
         private void LateUpdate()
         {
-            canvas.enabled = !Map1MiniMapController.FullMapOpen;   // the full map owns the screen
+            canvas.enabled = !Map1MiniMapController.FullMapOpen && !DeathScreenUI.IsShowing;   // the full map and the elimination screen own the screen
             var cam = Camera.main;
             Transform me = JUTPS.JUGameManager.PlayerController != null ? JUTPS.JUGameManager.PlayerController.transform : (cam != null ? cam.transform : null);
             for (int i = markers.Count - 1; i >= 0; i--)

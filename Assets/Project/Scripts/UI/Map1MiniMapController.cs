@@ -567,7 +567,7 @@ namespace Railbound.UI
                 _overlayContent.localScale = Vector3.one * Mathf.Lerp(0.95f, 1f, ease);
                 if (_openT <= 0f && _overlay.gameObject.activeSelf) _overlay.gameObject.SetActive(false);
             }
-            _miniGroup.alpha = 1f - ease;
+            _miniGroup.alpha = DeathScreenUI.IsShowing ? 0f : 1f - ease;   // the elimination screen owns the view
 
             bool ringsDue = Time.unscaledTime >= _nextRingUpdate;
             if (ringsDue) _nextRingUpdate = Time.unscaledTime + 0.15f;

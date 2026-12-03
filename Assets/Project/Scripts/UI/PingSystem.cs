@@ -173,7 +173,7 @@ namespace Railbound.UI
             Unstack();
             // the full map shows them itself: the on-screen markers wait
             bool mapOpen = map != null && map.IsFullMapOpen;
-            canvas.enabled = !mapOpen;
+            canvas.enabled = !mapOpen && !DeathScreenUI.IsShowing;
         }
 
         // two markers at about the same place (most often both held to one screen edge): the later one moves aside
