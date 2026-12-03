@@ -154,6 +154,7 @@ namespace Railbound.UI
             // the list saved in the map scene predates these: add them when missing
             AddKeyEntry("Open Map", PlayerKeys.MapPref);
             AddKeyEntry("Vehicle: Switch Seat", PlayerKeys.SeatPref);
+            AddKeyEntry("Ping", PingSystem.KeyPref);
 
             // Find all existing Settings Item (Binding) objects in layout
             List<GameObject> existingItems = new List<GameObject>();
@@ -265,7 +266,7 @@ namespace Railbound.UI
                 bindEntries.Add(new KeyBindEntry { displayName = displayName, keyPref = keyPref });
         }
 
-        private static KeyCode DefaultKey(string keyPref) => keyPref == PlayerKeys.MapPref ? KeyCode.M : KeyCode.C;
+        private static KeyCode DefaultKey(string keyPref) => keyPref == PlayerKeys.MapPref ? KeyCode.M : keyPref == PingSystem.KeyPref ? KeyCode.Z : KeyCode.C;
 
         private void SetupResetButton()
         {
@@ -514,6 +515,7 @@ namespace Railbound.UI
             PlayerPrefs.DeleteKey("Player_Heal_Key");
             PlayerPrefs.DeleteKey(PlayerKeys.MapPref);
             PlayerPrefs.DeleteKey(PlayerKeys.SeatPref);
+            PlayerPrefs.DeleteKey(PingSystem.KeyPref);
             PlayerPrefs.Save();
 
             var playerSonar = FindFirstObjectByType<PlayerSonarSkill>();

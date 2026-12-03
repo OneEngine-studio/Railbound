@@ -117,6 +117,44 @@ namespace Railbound.UI
 
         public void ClearWaypoint() { _waypoint = null; }
 
+        // ---- other markers (pings): a dot on both maps, kept their size, until removed ----
+        private class Marker { public Image Mini, Full; public Vector3 At; }
+        private readonly Dictionary<int, Marker> _markers = new Dictionary<int, Marker>();
+
+        public void SetMarker(int id, Vector3 world, Color color)
+        {
+            if (_mini == null || _full == null) return;
+            if (!_markers.TryGetValue(id, out var m))
+            {
+                m = new Marker { Mini = NewImage("Marker", _mini.world, GetDiamond(), color), Full = NewImage("Marker", _full.world, GetDiamond(), color) };
+                m.Mini.rectTransform.sizeDelta = new Vector2(11f, 11f);
+                m.Full.rectTransform.sizeDelta = new Vector2(15f, 15f);
+                _markers[id] = m;
+            }
+            m.At = world;
+            m.Mini.color = m.Full.color = color;
+        }
+
+        public void RemoveMarker(int id)
+        {
+            if (!_markers.TryGetValue(id, out var m)) return;
+            if (m.Mini != null) Destroy(m.Mini.gameObject);
+            if (m.Full != null) Destroy(m.Full.gameObject);
+            _markers.Remove(id);
+        }
+
+        private void UpdateMarkers()
+        {
+            float keep = 1f / Mathf.Max(1f, _zoom);
+            foreach (var m in _markers.Values)
+            {
+                m.Mini.rectTransform.anchoredPosition = ToMap(m.At, _mini.ppm);
+                m.Mini.rectTransform.localRotation = Quaternion.Inverse(_mini.world.localRotation);
+                m.Full.rectTransform.anchoredPosition = ToMap(m.At, _full.ppm);
+                m.Full.rectTransform.localScale = new Vector3(keep, keep, 1f);
+            }
+        }
+
         /// <summary>Zooms the full map in on a world position (test aid; the player uses the wheel).</summary>
         public void ZoomAt(Vector3 world, float zoom) { if (_full != null) SetZoom(zoom, ToMap(world, _full.ppm)); }
 
@@ -562,6 +600,7 @@ namespace Railbound.UI
 
             UpdatePings();
             UpdateWaypoint(pp);
+            UpdateMarkers();
         }
 
         // ---------------- waypoint
