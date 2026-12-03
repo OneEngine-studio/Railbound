@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Railbound.UI
 {
     /// <summary>
-    /// Test aid, client only: <c>-maptest DIR</c>. In a live match: opens the full map (place names, cursor free), zooms in on the
+    /// Test aid, client only: <c>-maptest DIR</c>. In a live match: opens the full map (cursor free), zooms in on the
     /// player, sets a waypoint 150 m ahead, closes the map (cursor and controls back, marker on screen with its distance), then
     /// carries the player to the waypoint, which clears on arrival. Screenshots and DIR/map.txt.
     /// </summary>
@@ -41,11 +41,9 @@ namespace Railbound.UI
             var pc = Gameplay.LocalPlayer.Controller;
             r.AppendLine($"before: cursor {Cursor.lockState}, input {pc.UseDefaultControllerInput}");
 
-            float pw = 0f;
-            while (map.PlacesFound == 0 && pw < 20f) { pw += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
             map.SetFullMap(true);
             yield return new WaitForSecondsRealtime(1.2f);
-            r.AppendLine($"open: cursor {Cursor.lockState} visible {Cursor.visible}, input {pc.UseDefaultControllerInput}, places {map.PlacesFound}, zoom {map.Zoom:0.0}");
+            r.AppendLine($"open: cursor {Cursor.lockState} visible {Cursor.visible}, input {pc.UseDefaultControllerInput}, zoom {map.Zoom:0.0}");
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "map_open.png"));
             yield return new WaitForSecondsRealtime(0.5f);
 

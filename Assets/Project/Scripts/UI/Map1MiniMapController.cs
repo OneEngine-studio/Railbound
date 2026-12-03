@@ -89,7 +89,7 @@ namespace Railbound.UI
 
         public bool IsFullMapOpen => _wantOpen;
 
-        // ---- full map: zoom, pan, waypoint, place names ----
+        // ---- full map: zoom, pan, waypoint ----
         private const float MaxZoom = 4f, ArriveMetres = 12f;
         private float _zoom = 1f;
         private Vector2 _pan;                  // map units (ui px at zoom 1) the view centre is moved by
@@ -102,15 +102,11 @@ namespace Railbound.UI
         private Vector2 _pressAt, _lastMouse;
         private CursorLockMode _cursorBefore;
         private bool _cursorVisibleBefore, _inputBefore = true, _cursorTaken;
-        private readonly List<RectTransform> _poiLabels = new List<RectTransform>();
-        private bool _poisFound;
-        private float _nextPoiScan;
 
         /// <summary>The player's waypoint, if one is set.</summary>
         public Vector3? Waypoint => _waypoint;
-        /// <summary>Test aid: the full map's zoom and the place names found.</summary>
+        /// <summary>Test aid: the full map's zoom.</summary>
         public float Zoom => _zoom;
-        public int PlacesFound => _poiLabels.Count;
 
         public void SetWaypoint(Vector3 world)
         {
@@ -566,7 +562,6 @@ namespace Railbound.UI
 
             UpdatePings();
             UpdateWaypoint(pp);
-            FindPlaces();
         }
 
         // ---------------- waypoint
@@ -638,51 +633,6 @@ namespace Railbound.UI
             _wpDistance.rectTransform.anchoredPosition = new Vector2(0f, -22f);
             var shadow = _wpDistance.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.8f); shadow.effectDistance = new Vector2(1.5f, -1.5f);
-        }
-
-        // ---------------- place names, from where each area's guards start the match (the map's own layout)
-        private static readonly Dictionary<string, string> PlaceNames = new Dictionary<string, string>
-        {
-            { "Depot", "TRAIN DEPOT" }, { "Radar", "RADAR STATION" }, { "Quarry", "QUARRY" },
-            { "Compound", "TRAINING COMPOUND" }, { "Lake", "LAKE OVERLOOK" }, { "South", "SOUTH VALLEY" }
-        };
-
-        private void FindPlaces()
-        {
-            if (_poisFound || Time.unscaledTime < _nextPoiScan || _full == null) return;
-            _nextPoiScan = Time.unscaledTime + 2f;
-            var groups = new Dictionary<string, List<Vector3>>();
-            foreach (var bot in FindObjectsByType<BRNetBot>(FindObjectsSortMode.None))
-            {
-                string n = bot.name.Replace("(Clone)", "");
-                const string prefix = "BR_Combatant_";
-                if (!n.StartsWith(prefix)) continue;
-                string area = n.Substring(prefix.Length).Split('_')[0];
-                if (!PlaceNames.ContainsKey(area)) continue;
-                if (!groups.TryGetValue(area, out var list)) groups[area] = list = new List<Vector3>();
-                list.Add(bot.transform.position);
-            }
-            if (groups.Count < 3) return;   // not all spawned yet
-            // a copy sits at the prefab's spot until the server's position arrives: wait until the areas are really apart
-            var centres = new Dictionary<string, Vector3>();
-            foreach (var kv in groups) { Vector3 sum = Vector3.zero; foreach (var v in kv.Value) sum += v; centres[kv.Key] = sum / kv.Value.Count; }
-            float spread = 0f;
-            foreach (var a in centres.Values) foreach (var b in centres.Values) spread = Mathf.Max(spread, Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z)));
-            if (spread < 120f) return;
-            _poisFound = true;
-            Debug.Log("[Map] place names: " + string.Join(", ", groups.Keys));
-            foreach (var kv in centres)
-            {
-                // a dark copy one pixel down and right keeps the name readable on light ground
-                var holder = NewRect("Place " + kv.Key, _full.world);
-                holder.sizeDelta = new Vector2(220f, 22f);
-                holder.anchoredPosition = ToMap(kv.Value, _full.ppm);
-                var shade = NewText("Shade", holder, PlaceNames[kv.Key], 15f, TextAlignmentOptions.Center, new Color(0f, 0f, 0f, 0.85f), true);
-                shade.rectTransform.sizeDelta = holder.sizeDelta; shade.rectTransform.anchoredPosition = new Vector2(1.5f, -1.5f); shade.characterSpacing = 6f;
-                var label = NewText("Name", holder, PlaceNames[kv.Key], 15f, TextAlignmentOptions.Center, new Color(1f, 1f, 1f, 0.95f), true);
-                label.rectTransform.sizeDelta = holder.sizeDelta; label.characterSpacing = 6f;
-                _poiLabels.Add(holder);
-            }
         }
 
         private static Sprite _diamond;
@@ -825,7 +775,6 @@ namespace Railbound.UI
             _full.playerArrow.localRotation = Quaternion.Euler(0f, 0f, -yaw);
             float keep = 1f / _zoom;   // icons and names stay their size while the map grows
             _full.playerArrow.localScale = new Vector3(keep, keep, 1f);
-            foreach (var label in _poiLabels) if (label != null) label.localScale = new Vector3(keep, keep, 1f);
             if (_wpFull != null) _wpFull.rectTransform.localScale = new Vector3(keep, keep, 1f);
         }
 
