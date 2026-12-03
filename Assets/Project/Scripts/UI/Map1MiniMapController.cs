@@ -618,8 +618,7 @@ namespace Railbound.UI
 
         private void BuildWaypointMarker()
         {
-            var go = new GameObject("[HUD] Waypoint", typeof(Canvas), typeof(CanvasScaler));
-            go.transform.SetParent(transform.root, false);
+            var go = new GameObject("[HUD] Waypoint", typeof(Canvas), typeof(CanvasScaler));   // its own top-level canvas
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 39;
@@ -664,6 +663,7 @@ namespace Railbound.UI
             }
             if (groups.Count < 3) return;   // not all spawned yet
             _poisFound = true;
+            Debug.Log("[Map] place names: " + string.Join(", ", groups.Keys));
             foreach (var kv in groups)
             {
                 Vector3 c = Vector3.zero;
@@ -997,6 +997,7 @@ namespace Railbound.UI
         {
             var rt = NewRect(name, parent);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            if (t.font == null) t.font = TMP_Settings.defaultFontAsset;   // an outline needs the font's material
             t.text = text; t.fontSize = size; t.alignment = align; t.color = col;
             t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
             t.enableWordWrapping = false; t.overflowMode = TextOverflowModes.Overflow;
