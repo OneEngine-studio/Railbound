@@ -181,27 +181,34 @@ namespace Railbound.UI
         {
             var parts = new List<string>();
             foreach (var p in Pings) if (views.TryGetValue(p.Id, out var v)) parts.Add($"{p.Kind}@{v.root.anchoredPosition.ToString("F0")}");
-            return string.Join(" ", parts) + $" (canvas scale {canvas.scaleFactor:0.00}, screen {Screen.width}x{Screen.height})";
+            return string.Join(" ", parts) + $" (stack moves {StackMoves}, canvas scale {canvas.scaleFactor:0.00}, screen {Screen.width}x{Screen.height})";
         }
+
+        public int StackMoves { get; private set; }   // test aid
 
         private void Unstack()
         {
             const float gap = 66f;   // the icon and a two-line label
-            var placed = new List<RectTransform>();
+            var placed = new List<Vector2>();
+            int moves = 0;
             foreach (var p in Pings)
             {
                 if (!views.TryGetValue(p.Id, out var v)) continue;
-                var rt = v.root;
-                for (int guard = 0; guard < 6; guard++)
+                Vector2 at = v.root.anchoredPosition;
+                float step = at.y > 540f ? -gap : gap;   // towards the middle of the screen
+                for (int guard = 0; guard < 8; guard++)
                 {
                     bool clash = false;
                     foreach (var other in placed)
-                        if ((other.anchoredPosition - rt.anchoredPosition).sqrMagnitude < gap * gap) { clash = true; break; }
+                        if (Mathf.Abs(other.x - at.x) < 200f && Mathf.Abs(other.y - at.y) < gap) { clash = true; break; }
                     if (!clash) break;
-                    rt.anchoredPosition += new Vector2(0f, rt.anchoredPosition.y > 540f ? -gap : gap);
+                    at.y += step;
+                    moves++;
                 }
-                placed.Add(rt);
+                v.root.anchoredPosition = at;
+                placed.Add(at);
             }
+            StackMoves = moves;
         }
 
         private void Draw(Ping p, Camera cam, Vector3 from)
