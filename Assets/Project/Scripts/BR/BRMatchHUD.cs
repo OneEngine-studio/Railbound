@@ -144,7 +144,9 @@ namespace Railbound.BR
             if (c == null) return;
 
             // the elimination screen owns the whole view while it is up
-            hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, DeathScreenUI.IsShowing || endShown ? 0f : 1f, Time.unscaledDeltaTime * 4f);
+            // (and the full map: the counters sat on its column letters)
+            bool away = DeathScreenUI.IsShowing || endShown || Railbound.UI.Map1MiniMapController.FullMapOpen;
+            hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, away ? 0f : 1f, Time.unscaledDeltaTime * (away && !endShown && !DeathScreenUI.IsShowing ? 12f : 4f));
 
             UpdateCounters(c);
             UpdateCenterMessage(c);
@@ -383,8 +385,8 @@ namespace Railbound.BR
             {
                 endShown = true; endShownAt = Time.unscaledTime;
                 bool won = localWon;
-                endTitle.text = won ? "VICTORY ROYALE" : "MATCH OVER";
-                endWinner.text = won ? "LAST ONE STANDING" : "WINNER   <color=#FFFFFF>" + winnerName.ToUpperInvariant() + "</color>";
+                endTitle.text = won ? "LAST TRAIN STANDING" : "MATCH OVER";   // Railbound's own win title
+                endWinner.text = won ? "YOU OUTLASTED EVERY OPERATOR" : "WINNER   <color=#FFFFFF>" + winnerName.ToUpperInvariant() + "</color>";
                 int place = won ? 1 : (localPlacement > 0 ? localPlacement : 0);
                 int total = Mathf.Max(c.TotalCount, place);
                 float matchLength = c.MatchSeconds;

@@ -88,6 +88,8 @@ namespace Railbound.UI
         private static Sprite _dot, _arrow;
 
         public bool IsFullMapOpen => _wantOpen;
+        /// <summary>The full map is open: it owns the screen, and the world HUD (counters, loot markers, loot card) steps aside.</summary>
+        public static bool FullMapOpen => Instance != null && Instance.IsFullMapOpen;
 
         // ---- full map: zoom, pan, waypoint ----
         private const float MaxZoom = 4f, ArriveMetres = 12f;

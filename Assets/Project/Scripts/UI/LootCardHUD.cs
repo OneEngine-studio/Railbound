@@ -158,7 +158,8 @@ namespace Railbound.UI
             var pc = JUGameManager.PlayerController;
             var inv = pc != null ? pc.Inventory : null;
             JUItem now = inv != null ? inv.ItemToPickUp : null;
-            bool blocked = pc == null || pc.IsDead || pc.IsDriving || (InventoryScreen.Instance != null && InventoryScreen.Instance.IsOpen) || JUPauseGame.IsPaused;
+            bool blocked = pc == null || pc.IsDead || pc.IsDriving || (InventoryScreen.Instance != null && InventoryScreen.Instance.IsOpen) || JUPauseGame.IsPaused
+                           || Map1MiniMapController.FullMapOpen;
             if (now != null && (!now.gameObject.activeInHierarchy || now.GetComponentInParent<JUInventory>() != null)) now = null;
             if (blocked) now = null;
 

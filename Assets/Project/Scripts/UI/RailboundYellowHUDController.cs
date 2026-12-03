@@ -581,7 +581,8 @@ namespace Railbound.UI
             RefreshNavTabsVisual();
 
             if (settingsScreen != null) settingsScreen.Close();
-            // leaving a full-screen menu for another tab closes it first
+            // leaving a full-screen menu for another tab closes it first (the operator screen too: it stayed open under the others)
+            if (customizer != null && index != 1) customizer.CloseQuietly();
             for (int i = 0; i < menuScreens.Length; i++)
                 if (menuScreens[i] != null && i != index) menuScreens[i].CloseQuietly();
             if (leaderboardScreen != null) leaderboardScreen.CloseQuietly();
@@ -1110,9 +1111,23 @@ namespace Railbound.UI
             return t;
         }
 
+        // The footer status is right-aligned at the screen edge, where development builds draw their "Development Build" mark:
+        // keep it on one line and, in those builds, clear of the mark.
+        private bool footerFitted;
+        private void FitFooterPing()
+        {
+            if (footerFitted || footerPingText == null) return;
+            footerFitted = true;
+            footerPingText.enableWordWrapping = false;
+            footerPingText.overflowMode = TextOverflowModes.Overflow;
+            footerPingText.alignment = TextAlignmentOptions.Right;
+            if (Debug.isDebugBuild) footerPingText.rectTransform.anchoredPosition += new Vector2(-170f, 0f);
+        }
+
         // Real backend ping for the footer chip (Nakama health endpoint).
         private IEnumerator PingRoutine()
         {
+            FitFooterPing();
             var wait = new WaitForSecondsRealtime(10f);
             while (true)
             {

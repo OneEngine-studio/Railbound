@@ -104,6 +104,21 @@ namespace Railbound.UI
             RefreshVisuals();
         }
 
+        /// <summary>Another lobby tab was chosen: close at once (no fade under the next screen) and without the closed callback,
+        /// which would send the tab bar back to PLAY.</summary>
+        public void CloseQuietly()
+        {
+            if (!IsOpen) return;
+            var callback = onClosed;
+            onClosed = null;
+            Close();
+            onClosed = callback;
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            if (hudGroup != null) { hudGroup.alpha = 1f; hudGroup.blocksRaycasts = true; hudGroup.interactable = true; }   // Update stops once inactive
+            gameObject.SetActive(false);
+        }
+
         public void Close()
         {
             if (!IsOpen) return;
