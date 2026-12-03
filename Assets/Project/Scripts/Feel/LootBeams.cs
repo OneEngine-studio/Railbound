@@ -17,7 +17,7 @@ namespace Railbound.Feel
     public class LootBeams : MonoBehaviour
     {
         private const float Height = 1.9f, Width = 0.11f, NearFadeFrom = 1.1f, NearFadeTo = 3.5f, FarFadeFrom = 55f, FarFadeTo = 85f;
-        private const float Intensity = 0.32f;   // additive and unlit under daylight exposure: 1 is already white
+        private const float Intensity = 1.7f;   // additive over a bright day: needs to go past 1 to glow
 
         public static readonly Color WeaponColor = new Color(1f, 0.9f, 0.7f, 1f);
         public static readonly Color MedkitColor = new Color(0.49f, 1f, 0.61f, 1f);
@@ -66,7 +66,6 @@ namespace Railbound.Feel
         private bool EnsureMaterials()
         {
             if (shaftMaterial != null) return true;
-            if (GroundFx.Source == null) return false;
             shaftMaterial = GroundFx.MakeMaterial("Loot Beam (runtime)", true, EdgeTexture());
             spotMaterial = GroundFx.MakeMaterial("Loot Spot (runtime)", true, GroundFx.SoftTexture);
             return shaftMaterial != null;

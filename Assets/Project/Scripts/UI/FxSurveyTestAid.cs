@@ -134,7 +134,7 @@ namespace Railbound.UI
             // colour is 0.02, 0.05, 0.1, 0.2, 0.4, 0.8 through _UnlitColor (white vertex colour), then 0.4 through vertex colour only.
             {
                 var src = Feel.GroundFx.Source;
-                r.AppendLine($"fx source material: {(src != null ? src.name + " / " + src.shader.name + " keywords " + string.Join(",", src.shaderKeywords) : "none")}");
+                r.AppendLine($"fx shader: {Feel.GroundFx.UsedShader}; wall material: {(src != null ? src.name + " / " + src.shader.name + " keywords " + string.Join(",", src.shaderKeywords) : "none")}");
                 Look(pc.transform.eulerAngles.y, 0f);
                 yield return new WaitForSecondsRealtime(0.5f);
                 var cam = Camera.main;

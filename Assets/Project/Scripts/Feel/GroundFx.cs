@@ -7,8 +7,9 @@ namespace Railbound.Feel
     /// or a fall, and a trail behind vehicle wheels on dirt and grass. The map is knee to waist high grass, so the stock impact
     /// effects and bullet holes are hidden in it; these puffs rise above the grass and read from a distance.
     ///
-    /// One shared particle system draws every puff (particles are emitted into it, nothing is instantiated per shot). The material is
-    /// a copy of the storm wall's (the project's HDRP particle shader, in every build) with a soft round texture made in code.
+    /// One shared particle system draws every puff (particles are emitted into it, nothing is instantiated per shot). The material uses
+    /// the project's HDRP particle shader (HDRP/Particles/Unlit: it takes the particles' colour and fade; the bullet hit and vehicle
+    /// smoke materials keep it in every build) with a soft round texture made in code.
     /// Clients only: a headless server draws nothing.
     /// </summary>
     public static class GroundFx
@@ -22,8 +23,10 @@ namespace Railbound.Feel
 
         /// <summary>Test aid: puffs emitted since the start (impacts, landings, wheel dust).</summary>
         public static int Impacts, Landings, WheelPuffs;
+        public static string UsedShader = "";
 
-        /// <summary>The storm wall's material: the base every runtime effect material is copied from. Set by the zone manager.</summary>
+        /// <summary>The storm wall's material: only a fallback base, if the particle shader is missing (it is stock HDRP/Unlit, which
+        /// ignores vertex colour). Set by the zone manager.</summary>
         public static Material Source;
 
         private static bool HasScreen => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null && !Application.isBatchMode;
@@ -61,8 +64,21 @@ namespace Railbound.Feel
         /// <summary>A copy of the particle material: alpha blended (dust) or additive (glow).</summary>
         public static Material MakeMaterial(string name, bool additive, Texture texture)
         {
-            if (Source == null) return null;
-            var m = new Material(Source) { name = name };
+            var shader = Shader.Find("HDRP/Particles/Unlit");
+            Material m;
+            if (shader != null)
+            {
+                m = new Material(shader) { name = name, renderQueue = 3000 };
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", 1f);
+                if (m.HasProperty("_AlphaSrcBlend")) m.SetFloat("_AlphaSrcBlend", 1f);
+                if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+                if (m.HasProperty("_CullMode")) m.SetFloat("_CullMode", 0f);
+                if (m.HasProperty("_EnableFogOnTransparent")) m.SetFloat("_EnableFogOnTransparent", 0f);
+            }
+            else if (Source != null) m = new Material(Source) { name = name };
+            else return null;
+            UsedShader = m.shader.name;
             if (m.HasProperty("_UseVertexColor")) m.SetFloat("_UseVertexColor", 1f);
             if (m.HasProperty("_UnlitColor")) m.SetColor("_UnlitColor", Color.white);
             if (m.HasProperty("_UnlitColorMap")) m.SetTexture("_UnlitColorMap", texture);
@@ -144,11 +160,10 @@ namespace Railbound.Feel
             ps.Emit(e, 1);
         }
 
-        // ground colours. The shader is unlit and the camera is exposed for daylight, so a value near 1 renders as pure white:
-        // these are about a fifth of the colour's real brightness
-        private static readonly Color Dirt = new Color(0.135f, 0.115f, 0.085f, 0.42f);
-        private static readonly Color DirtDark = new Color(0.06f, 0.05f, 0.035f, 0.8f);
-        private static readonly Color Stone = new Color(0.14f, 0.14f, 0.13f, 0.35f);
+        // ground colours (the shader is unlit: these show about as written)
+        private static readonly Color Dirt = new Color(0.56f, 0.49f, 0.38f, 0.5f);
+        private static readonly Color DirtDark = new Color(0.27f, 0.22f, 0.16f, 0.9f);
+        private static readonly Color Stone = new Color(0.6f, 0.59f, 0.56f, 0.4f);
 
         private static bool OnTerrain(Vector3 at, out Color tint)
         {
