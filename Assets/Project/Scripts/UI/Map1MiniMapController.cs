@@ -36,9 +36,10 @@ namespace Railbound.UI
         [System.NonSerialized] private int textureSize = 1536;
 
         private static readonly Color White = Color.white;
-        private static readonly Color Danger = new Color(1f, 0.36f, 0.30f, 1f);
-        private static readonly Color Amber = new Color(1f, 0.74f, 0.25f, 1f);
-        private static readonly Color Panel = new Color(0.02f, 0.025f, 0.03f, 0.88f);
+        // the RB UI Kit's colours: ink panels, danger red, amber for you and your waypoint
+        private static readonly Color Danger = Kit.RBTheme.Danger;
+        private static readonly Color Amber = Kit.RBTheme.Signal;
+        private static readonly Color Panel = Kit.RBTheme.Ink;
 
         // ---- map space ----
         private Terrain _terrain;
@@ -295,7 +296,7 @@ namespace Railbound.UI
             _mini.playerArrow = NewImage("Player", _mini.viewport, GetArrow(), White).rectTransform;
             _mini.playerArrow.sizeDelta = new Vector2(18f, 18f);
 
-            AddBorder(root, 1.5f, new Color(1f, 1f, 1f, 0.55f));
+            AddBorder(root, 1f, Kit.RBTheme.LineStrong);
 
             _miniNorth = NewText("North", root, "N", 17f, TextAlignmentOptions.Center, White, true);
             _miniNorth.rectTransform.sizeDelta = new Vector2(22f, 22f);
