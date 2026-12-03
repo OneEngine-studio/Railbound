@@ -232,6 +232,8 @@ namespace Railbound.UI.Kit
         private CanvasGroup group;
         private float born, hold = 3f;
         private Vector2 home;
+        /// <summary>Where it rests (a stack moves older toasts up).</summary>
+        public Vector2 Home { get => home; set => home = value; }
 
         public void Build(string title, string body, Color accent)
         {

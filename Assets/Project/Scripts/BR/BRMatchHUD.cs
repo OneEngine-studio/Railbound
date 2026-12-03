@@ -201,14 +201,15 @@ namespace Railbound.BR
             row.sizeDelta = new Vector2(430f, 34f);
 
             bool mine = k.KillerIsLocal || k.VictimIsLocal;
-            var bg = NewImage("Bg", row, px, new Color(0f, 0f, 0f, mine ? 0.82f : 0.6f)); Stretch(bg.rectTransform);
-            var edge = NewImage("Edge", row, px, mine ? Color.white : Faint); var er = edge.rectTransform;
+            // RB UI Kit: ink rows; your own kills and death carry the amber edge, and your name is amber
+            var bg = NewImage("Bg", row, px, mine ? Railbound.UI.Kit.RBTheme.InkSolid : Railbound.UI.Kit.RBTheme.Ink); Stretch(bg.rectTransform);
+            var edge = NewImage("Edge", row, px, mine ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.Line); var er = edge.rectTransform;
             er.anchorMin = new Vector2(1f, 0f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(1f, 0.5f); er.sizeDelta = new Vector2(3f, 0f);
 
             // KILLER  [weapon]  HEAD  VICTIM, right aligned: the victim at the edge, what killed it beside the name
             string killer = k.Killer.ToUpperInvariant(), victim = k.Victim.ToUpperInvariant();
             bool storm = k.Killer == "THE STORM" || k.Killer == "ENVIRONMENT";
-            Color kc = k.KillerIsLocal ? Color.white : new Color(0.85f, 0.85f, 0.85f), vc = k.VictimIsLocal ? Color.white : new Color(0.66f, 0.66f, 0.66f);
+            Color kc = k.KillerIsLocal ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.Text, vc = k.VictimIsLocal ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.TextDim;
             var line = new GameObject("Line", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
             line.SetParent(row, false);
             line.anchorMin = Vector2.zero; line.anchorMax = Vector2.one; line.offsetMin = new Vector2(10f, 0f); line.offsetMax = new Vector2(-14f, 0f);
@@ -238,7 +239,7 @@ namespace Railbound.BR
         }
 
         private static Material feedSilhouette;
-        private static readonly Color HeadGold = new Color(1f, 0.8f, 0.25f, 1f);
+        private static readonly Color HeadGold = Railbound.UI.Kit.RBTheme.Danger;   // a headshot reads as damage, not as "you"
         private static readonly System.Collections.Generic.Dictionary<string, Sprite> feedIcons = new System.Collections.Generic.Dictionary<string, Sprite>();
 
         private void FeedText(Transform parent, string text, Color color, float size = 19f)
