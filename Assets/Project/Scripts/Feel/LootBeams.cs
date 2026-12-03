@@ -17,7 +17,7 @@ namespace Railbound.Feel
     public class LootBeams : MonoBehaviour
     {
         private const float Height = 1.9f, Width = 0.11f, NearFadeFrom = 1.1f, NearFadeTo = 3.5f, FarFadeFrom = 55f, FarFadeTo = 85f;
-        private const float Intensity = 2.2f;
+        private const float Intensity = 0.32f;   // additive and unlit under daylight exposure: 1 is already white
 
         public static readonly Color WeaponColor = new Color(1f, 0.9f, 0.7f, 1f);
         public static readonly Color MedkitColor = new Color(0.49f, 1f, 0.61f, 1f);

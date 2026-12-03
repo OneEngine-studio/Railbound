@@ -144,10 +144,11 @@ namespace Railbound.Feel
             ps.Emit(e, 1);
         }
 
-        // ground colours, lit for a sunny day (the shader is unlit)
-        private static readonly Color Dirt = new Color(0.62f, 0.55f, 0.42f, 0.62f);
-        private static readonly Color DirtDark = new Color(0.34f, 0.29f, 0.21f, 0.9f);
-        private static readonly Color Stone = new Color(0.66f, 0.65f, 0.62f, 0.5f);
+        // ground colours. The shader is unlit and the camera is exposed for daylight, so a value near 1 renders as pure white:
+        // these are about a fifth of the colour's real brightness
+        private static readonly Color Dirt = new Color(0.135f, 0.115f, 0.085f, 0.42f);
+        private static readonly Color DirtDark = new Color(0.06f, 0.05f, 0.035f, 0.8f);
+        private static readonly Color Stone = new Color(0.14f, 0.14f, 0.13f, 0.35f);
 
         private static bool OnTerrain(Vector3 at, out Color tint)
         {
@@ -170,7 +171,7 @@ namespace Railbound.Feel
             for (int i = 0; i < 5; i++)
             {
                 Vector3 v = (normal * Random.Range(1.2f, 3.2f) + Random.insideUnitSphere * 0.7f + Vector3.up * 0.9f) * scale;
-                Emit(ps, at + normal * 0.08f, v, Random.Range(0.32f, 0.62f) * scale, Random.Range(0.8f, 1.3f), tint);
+                Emit(ps, at + normal * 0.08f, v, Random.Range(0.22f, 0.42f) * scale, Random.Range(0.7f, 1.1f), tint);
             }
             if (dirt)
                 for (int i = 0; i < 4; i++)
@@ -196,7 +197,7 @@ namespace Railbound.Feel
                 Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 Vector3 v = dir * speed * Random.Range(0.7f, 1.15f) + Vector3.up * Random.Range(0.35f, 0.9f);
                 Color c = tint; c.a *= Mathf.Lerp(0.6f, 1f, hard);
-                Emit(ps, feet + dir * 0.25f + Vector3.up * 0.25f, v, Random.Range(0.55f, 0.95f) * Mathf.Lerp(0.8f, 1.25f, hard), Random.Range(1f, 1.6f), c);
+                Emit(ps, feet + dir * 0.25f + Vector3.up * 0.2f, v, Random.Range(0.35f, 0.6f) * Mathf.Lerp(0.8f, 1.2f, hard), Random.Range(0.8f, 1.3f), c);
             }
             Landings++;
         }
@@ -208,15 +209,15 @@ namespace Railbound.Feel
             if (!HasScreen || speedKmh < 12f || !Seen(contact)) { carry = 0f; return; }
             var ps = System;
             if (ps == null) return;
-            float rate = Mathf.Clamp01((speedKmh - 12f) / 60f) * 14f + Mathf.Clamp01(slip) * 22f;   // puffs per second
+            float rate = Mathf.Clamp01((speedKmh - 12f) / 60f) * 10f + Mathf.Clamp01(slip) * 14f;   // puffs per second
             carry += rate * dt;
             if (carry < 1f) return;
-            Color c = Dirt; c.a = Mathf.Lerp(0.28f, 0.5f, Mathf.Clamp01(speedKmh / 90f + slip * 0.5f));
+            Color c = Dirt; c.a = Mathf.Lerp(0.16f, 0.32f, Mathf.Clamp01(speedKmh / 90f + slip * 0.5f));
             while (carry >= 1f)
             {
                 carry -= 1f;
                 Vector3 v = -vehicleVelocity * 0.12f + Vector3.up * Random.Range(0.6f, 1.4f) + Random.insideUnitSphere * 0.6f;
-                Emit(ps, contact + Vector3.up * 0.3f + Random.insideUnitSphere * 0.15f, v, Random.Range(0.9f, 1.6f), Random.Range(1.4f, 2.2f), c);
+                Emit(ps, contact + Vector3.up * 0.25f + Random.insideUnitSphere * 0.15f, v, Random.Range(0.6f, 1.1f), Random.Range(1.2f, 1.8f), c);
                 WheelPuffs++;
             }
         }
