@@ -60,7 +60,7 @@ namespace Railbound.BR
                 player = Object.FindObjectsByType<JUNetworkPlayer>(FindObjectsSortMode.None).Select(p => p.GetComponent<JUHealth>()).FirstOrDefault(h => h != null && !h.IsDead);
                 var armor = player != null ? player.GetComponent<BodyArmor>() : null;
                 full = armor != null && armor.IsFull ? full + 0.5f : 0f;
-                if (full >= 3f) break;
+                if (full >= 9f) break;   // after the client has stood on a third plate with full armor
             }
             var bot = Object.FindObjectsByType<BRNetBot>(FindObjectsSortMode.None).Select(b => b.GetComponent<JUHealth>()).Where(h => h != null && !h.IsDead)
                 .OrderBy(h => Vector3.Distance(h.transform.position, player.transform.position)).FirstOrDefault();
