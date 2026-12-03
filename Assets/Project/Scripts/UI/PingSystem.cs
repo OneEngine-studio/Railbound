@@ -250,13 +250,14 @@ namespace Railbound.UI
             bool behind = sp.z < 0f;
             Vector2 s = new Vector2(sp.x, sp.y);
             if (behind) s = new Vector2(Screen.width, Screen.height) - s;
-            const float m = 50f;
+            // kept far enough from the sides that the whole name shows (and clear of the side markers of the HUD)
+            float mx = 150f * canvas.scaleFactor, my = 60f * canvas.scaleFactor;
             Vector2 centre = new Vector2(Screen.width, Screen.height) * 0.5f;
-            if (behind || s.x < m || s.x > Screen.width - m || s.y < m || s.y > Screen.height - m)
+            if (behind || s.x < mx || s.x > Screen.width - mx || s.y < my || s.y > Screen.height - my)
             {
                 Vector2 d = s - centre;
                 if (behind && d.sqrMagnitude < 1f) d = Vector2.down;
-                float k = Mathf.Min((Screen.width * 0.5f - m) / Mathf.Max(0.01f, Mathf.Abs(d.x)), (Screen.height * 0.5f - m) / Mathf.Max(0.01f, Mathf.Abs(d.y)));
+                float k = Mathf.Min((Screen.width * 0.5f - mx) / Mathf.Max(0.01f, Mathf.Abs(d.x)), (Screen.height * 0.5f - my) / Mathf.Max(0.01f, Mathf.Abs(d.y)));
                 s = centre + d * Mathf.Min(1f, k);
             }
             v.root.anchoredPosition = s / Mathf.Max(0.01f, canvas.scaleFactor);
