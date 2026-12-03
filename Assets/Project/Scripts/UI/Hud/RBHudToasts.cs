@@ -57,6 +57,7 @@ namespace Railbound.UI.Hud
         {
             Ensure();
             if (instance == null) return;
+            Debug.Log("[RBHudToasts] " + title + " | " + body);   // tests read toasts from the log (they last 3 s, screenshots miss them)
             instance.Add(title, body, accent, seconds);
         }
 
