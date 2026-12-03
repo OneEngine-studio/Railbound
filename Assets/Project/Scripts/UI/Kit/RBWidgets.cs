@@ -91,6 +91,7 @@ namespace Railbound.UI.Kit
         public static RectTransform Outline(Transform parent, Color color, float width = 1f)
         {
             var root = Stretch(Rect("Outline", parent));
+            root.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;   // a decoration, never a row of a layout
             Edge(root, "Top", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -width), Vector2.zero, color);
             Edge(root, "Bottom", new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, width), color);
             Edge(root, "Left", new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(width, 0), color);
@@ -119,12 +120,15 @@ namespace Railbound.UI.Kit
         public static Image AccentEdge(Transform parent, Side side, Color color, float width = RBTheme.EdgeAccent)
         {
             var root = (RectTransform)parent;
+            Image img;
             switch (side)
             {
-                case Side.Left: return Edge(root, "Accent", new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(width, 0), color);
-                case Side.Top: return Edge(root, "Accent", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -width), Vector2.zero, color);
-                default: return Edge(root, "Accent", new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, width), color);
+                case Side.Left: img = Edge(root, "Accent", new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(width, 0), color); break;
+                case Side.Top: img = Edge(root, "Accent", new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -width), Vector2.zero, color); break;
+                default: img = Edge(root, "Accent", new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, width), color); break;
             }
+            img.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            return img;
         }
 
         private static readonly Dictionary<TMP_FontAsset, Material> shadowMaterials = new Dictionary<TMP_FontAsset, Material>();
@@ -298,7 +302,8 @@ namespace Railbound.UI.Kit
 
         public static string Initials(string name)
         {
-            var parts = name.Split(new[] { ' ', '-', '_' }, StringSplitOptions.RemoveEmptyEntries);
+            // words with a digit ("x250", "9") are amounts or model numbers, not names
+            var parts = Array.FindAll(name.Split(new[] { ' ', '-', '_' }, StringSplitOptions.RemoveEmptyEntries), w => w.IndexOfAny("0123456789".ToCharArray()) < 0);
             if (parts.Length == 0) return "?";
             return parts.Length == 1 ? parts[0].Substring(0, Mathf.Min(2, parts[0].Length)).ToUpperInvariant() : (parts[0].Substring(0, 1) + parts[1].Substring(0, 1)).ToUpperInvariant();
         }
