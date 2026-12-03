@@ -36,6 +36,12 @@ namespace Railbound.BR
         private float leavePromptUntil;       // while it runs, the next leave request really leaves
         private bool spectateUiFreed;         // the mouse is free for the spectator buttons
         private Button endPlayAgain, endReturn;
+        // the standings beside the results: everyone by the place they finished in
+        private RectTransform endMain, standingsRows;
+        private TextMeshProUGUI standingsCount;
+        private readonly List<CanvasGroup> standingsFade = new List<CanvasGroup>();
+        private const int StandingsShown = 12;
+        private static readonly Color Gold = new Color(1f, 0.75f, 0.25f, 1f);
         private float localSurvived;          // match seconds at which the local player was eliminated
         private RectTransform feedRoot;
         private TMP_FontAsset fontBold, fontSemi;
@@ -388,6 +394,9 @@ namespace Railbound.BR
                 // a player who was eliminated survived until then; the winner (or someone who never died) the whole match
                 endSurvivedVal.text = Mmss(eliminatedLocally && !won ? localSurvived : matchLength);
                 endMatchVal.text = Mmss(matchLength);
+                int listed = FillStandings(c);
+                standingsRows.parent.gameObject.SetActive(listed > 1);
+                endMain.anchoredPosition = new Vector2(listed > 1 ? -215f : 0f, 0f);
 
                 // XP and coins for this match. On a dedicated server the SERVER reports the result to Nakama and Nakama pays it: this screen
                 // only waits for that payment and shows it (the lobby plays the level-up popup if it moved the player up a level).
@@ -422,6 +431,9 @@ namespace Railbound.BR
             endGroup.blocksRaycasts = clickable;
             endGroup.interactable = clickable;
             if (!show) return;
+            // the rows come in one after another
+            for (int i = 0; i < standingsFade.Count; i++)
+                standingsFade[i].alpha = Mathf.Clamp01((Time.unscaledTime - endShownAt - 0.5f - i * 0.06f) / 0.25f);
 
             float left = Mathf.Max(0f, c.ReturnToLobbyDelay - (Time.unscaledTime - endShownAt));
             endFooter.text = "RETURNING TO LOBBY IN  <color=#FFFFFF>" + Mathf.CeilToInt(left) + "</color>      |      SPACE   PLAY AGAIN      |      ENTER   LEAVE NOW";
@@ -567,36 +579,127 @@ namespace Railbound.BR
             endGroup = end.gameObject.AddComponent<CanvasGroup>(); endGroup.alpha = 0f;
             var endCanvas = end.gameObject.AddComponent<Canvas>(); endCanvas.overrideSorting = true; endCanvas.sortingOrder = 205;   // above the target indicators
             var dim = NewImage("Dim", end, px, new Color(0, 0, 0, 0.55f)); Stretch(dim.rectTransform);
-            endTitle = NewText("Title", end, "", 110, fontBold, Color.white, 26f, TextAlignmentOptions.Center);
+            // the title, tiles, rewards and buttons; moved left when the standings are shown beside them
+            endMain = NewRect("Main", end, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            endTitle = NewText("Title", endMain, "", 110, fontBold, Color.white, 26f, TextAlignmentOptions.Center);
             var et = endTitle.rectTransform; et.anchorMin = et.anchorMax = new Vector2(0.5f, 0.5f); et.pivot = new Vector2(0.5f, 0.5f); et.anchoredPosition = new Vector2(0, 90); et.sizeDelta = new Vector2(1500, 140);
-            var rule = NewImage("Rule", end, px, new Color(1, 1, 1, 0.4f)); var rr = rule.rectTransform;
+            var rule = NewImage("Rule", endMain, px, new Color(1, 1, 1, 0.4f)); var rr = rule.rectTransform;
             rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 0.5f); rr.pivot = new Vector2(0.5f, 0.5f); rr.anchoredPosition = new Vector2(0, 14); rr.sizeDelta = new Vector2(520, 2);
-            endWinner = NewText("Winner", end, "", 30, fontSemi, Dim, 10f, TextAlignmentOptions.Center); endWinner.richText = true;
+            endWinner = NewText("Winner", endMain, "", 30, fontSemi, Dim, 10f, TextAlignmentOptions.Center); endWinner.richText = true;
             var ew = endWinner.rectTransform; ew.anchorMin = ew.anchorMax = new Vector2(0.5f, 0.5f); ew.pivot = new Vector2(0.5f, 0.5f); ew.anchoredPosition = new Vector2(0, -26); ew.sizeDelta = new Vector2(1200, 44);
 
             // the stat tiles: placement, kills, how long the player survived, how long the match lasted
-            endPlaceVal = ResultTile(end, "PLACEMENT", -345f);
+            endPlaceVal = ResultTile(endMain, "PLACEMENT", -345f);
             endPlaceVal.richText = true;
-            endKillsVal = ResultTile(end, "KILLS", -115f);
-            endSurvivedVal = ResultTile(end, "SURVIVED", 115f);
-            endMatchVal = ResultTile(end, "MATCH TIME", 345f);
+            endKillsVal = ResultTile(endMain, "KILLS", -115f);
+            endSurvivedVal = ResultTile(endMain, "SURVIVED", 115f);
+            endMatchVal = ResultTile(endMain, "MATCH TIME", 345f);
 
             // what the match earned
-            endRewards = NewText("Rewards", end, "", 24, fontSemi, Dim, 6f, TextAlignmentOptions.Center); endRewards.richText = true;
+            endRewards = NewText("Rewards", endMain, "", 24, fontSemi, Dim, 6f, TextAlignmentOptions.Center); endRewards.richText = true;
             var erw = endRewards.rectTransform; erw.anchorMin = erw.anchorMax = new Vector2(0.5f, 0.5f); erw.pivot = new Vector2(0.5f, 0.5f); erw.anchoredPosition = new Vector2(0, -196); erw.sizeDelta = new Vector2(1500, 36);
 
             // buttons (mouse); Space and Enter do the same
-            endPlayAgain = ResultButton(end, "PLAY AGAIN", new Vector2(-170, -250), true, PlayAgain);
-            endReturn = ResultButton(end, "RETURN TO LOBBY", new Vector2(170, -250), false, LeaveToLobby);
+            endPlayAgain = ResultButton(endMain, "PLAY AGAIN", new Vector2(-170, -250), true, PlayAgain);
+            endReturn = ResultButton(endMain, "RETURN TO LOBBY", new Vector2(170, -250), false, LeaveToLobby);
 
-            endFooter = NewText("Footer", end, "", 18, fontSemi, Faint + new Color(0, 0, 0, 0.35f), 6f, TextAlignmentOptions.Center); endFooter.richText = true;
+            endFooter = NewText("Footer", endMain, "", 18, fontSemi, Faint + new Color(0, 0, 0, 0.35f), 6f, TextAlignmentOptions.Center); endFooter.richText = true;
             var ef = endFooter.rectTransform; ef.anchorMin = ef.anchorMax = new Vector2(0.5f, 0.5f); ef.pivot = new Vector2(0.5f, 0.5f); ef.anchoredPosition = new Vector2(0, -318); ef.sizeDelta = new Vector2(1500, 30);
+
+            BuildStandings(end);
 
             // the root group blocks all clicks (it is a pure display); the results are the one part that takes input
             end.gameObject.AddComponent<GraphicRaycaster>();
             endGroup.ignoreParentGroups = true;
             endGroup.blocksRaycasts = false;
             endGroup.interactable = false;
+        }
+
+        private void BuildStandings(RectTransform end)
+        {
+            var panel = NewRect("Standings", end, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-70f, 10f), new Vector2(390f, 34f * (StandingsShown + 2) + 74f));
+            var bg = NewImage("Bg", panel, px, new Color(0f, 0f, 0f, 0.5f)); Stretch(bg.rectTransform);
+            var edge = NewImage("Edge", panel, px, new Color(1f, 1f, 1f, 0.35f)); var er = edge.rectTransform;
+            er.anchorMin = new Vector2(0f, 1f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(0.5f, 1f); er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(0f, 2f);
+            var title = NewText("Title", panel, "STANDINGS", 24, fontBold, Color.white, 8f, TextAlignmentOptions.Left);
+            Place(title.rectTransform, new Vector2(20f, -14f), new Vector2(240f, 30f));
+            standingsCount = NewText("Count", panel, "", 15, fontSemi, Dim, 6f, TextAlignmentOptions.Right);
+            Place(standingsCount.rectTransform, new Vector2(150f, -20f), new Vector2(220f, 22f));
+            // column heads
+            var head = NewRect("Head", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(0f, 22f));
+            Cell(head, "#", 0f, 50f, Faint, fontSemi, 13, TextAlignmentOptions.Left, 18f);
+            Cell(head, "PLAYER", 0f, 200f, Faint, fontSemi, 13, TextAlignmentOptions.Left, 70f);
+            Cell(head, "KILLS", 0f, 70f, Faint, fontSemi, 13, TextAlignmentOptions.Right, 300f);
+            standingsRows = NewRect("Rows", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(0f, 34f * (StandingsShown + 1)));
+        }
+
+        private static void Place(RectTransform r, Vector2 topLeft, Vector2 size)
+        {
+            r.anchorMin = r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 1f); r.anchoredPosition = topLeft; r.sizeDelta = size;
+        }
+
+        private TextMeshProUGUI Cell(RectTransform row, string text, float y, float width, Color c, TMP_FontAsset font, float size, TextAlignmentOptions al, float x)
+        {
+            var t = NewText("Cell", row, text, size, font, c, 4f, al);
+            var r = t.rectTransform; r.anchorMin = new Vector2(0f, 0f); r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 0.5f);
+            r.anchoredPosition = new Vector2(x, y); r.sizeDelta = new Vector2(width, 0f);
+            return t;
+        }
+
+        /// <summary>Fills the standings from what this machine saw of the match. Returns how many players are listed.</summary>
+        private int FillStandings(BRMatchCoordinator c)
+        {
+            foreach (Transform t in standingsRows) Destroy(t.gameObject);
+            standingsFade.Clear();
+            var lp = c.LocalParticipant;
+            var table = MatchStandings.Table(winnerName, lp != null ? lp.DisplayName : "");
+            int me = table.FindIndex(r => r.Local);
+            // the top of the table; when the player finished below it, the last line is theirs (after a gap)
+            var shown = new List<int>();
+            for (int i = 0; i < table.Count && shown.Count < StandingsShown; i++) shown.Add(i);
+            bool cut = me >= StandingsShown;
+            if (cut) { shown.RemoveAt(shown.Count - 1); shown.Add(-1); shown.Add(me); }
+            float y = 0f;
+            foreach (int i in shown)
+            {
+                var row = NewRect("Row", standingsRows, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(0f, i < 0 ? 22f : 32f));
+                y -= i < 0 ? 22f : 34f;
+                var fade = row.gameObject.AddComponent<CanvasGroup>(); fade.alpha = 0f; standingsFade.Add(fade);
+                if (i < 0) { Cell(row, "\u2022  \u2022  \u2022", 0f, 200f, Faint, fontSemi, 12, TextAlignmentOptions.Left, 70f); continue; }
+                var r = table[i];
+                if (r.Local)
+                {
+                    var hl = NewImage("Mine", row, px, new Color(1f, 1f, 1f, 0.14f)); Stretch(hl.rectTransform);
+                    var bar = NewImage("Bar", row, px, Color.white); var br = bar.rectTransform;
+                    br.anchorMin = new Vector2(0f, 0f); br.anchorMax = new Vector2(0f, 1f); br.pivot = new Vector2(0f, 0.5f); br.anchoredPosition = Vector2.zero; br.sizeDelta = new Vector2(3f, 0f);
+                }
+                else if ((i & 1) == 0)
+                {
+                    var zebra = NewImage("Band", row, px, new Color(1f, 1f, 1f, 0.035f)); Stretch(zebra.rectTransform);
+                }
+                Color placeColor = r.Winner ? Gold : (r.Local ? Color.white : Dim);
+                Cell(row, r.Place > 0 ? "#" + r.Place : "-", 0f, 50f, placeColor, fontBold, 20, TextAlignmentOptions.Left, 18f);
+                var name = Cell(row, r.Name.ToUpperInvariant(), 0f, 220f, r.Local || r.Winner ? Color.white : new Color(1f, 1f, 1f, 0.82f), r.Local ? fontBold : fontSemi, 19, TextAlignmentOptions.Left, 70f);
+                name.overflowMode = TextOverflowModes.Ellipsis;
+                Cell(row, r.Kills.ToString(), 0f, 70f, r.Kills > 0 ? Color.white : Faint, fontBold, 20, TextAlignmentOptions.Right, 300f);
+            }
+            standingsCount.text = table.Count + " PLAYERS";
+            return table.Count;
+        }
+
+        /// <summary>Test aid: the results screen is up and the standings have come in.</summary>
+        public bool ResultsShown => endShown && endGroup != null && endGroup.alpha > 0.99f && Time.unscaledTime - endShownAt > 0.5f + standingsFade.Count * 0.06f + 0.4f;
+
+        /// <summary>Test aid: the standings as shown, one line per row.</summary>
+        public string StandingsText()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (Transform row in standingsRows)
+            {
+                var cells = row.GetComponentsInChildren<TextMeshProUGUI>();
+                sb.AppendLine(string.Join(" | ", System.Array.ConvertAll(cells, t => t.text)) + (row.Find("Mine") != null ? "   <- you" : ""));
+            }
+            return sb.ToString();
         }
 
         private TextMeshProUGUI ResultTile(RectTransform parent, string label, float x)
