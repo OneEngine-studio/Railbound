@@ -155,6 +155,9 @@ namespace JUTPS.FX
     [System.Serializable]
     public class SurfaceFX
     {
+        /// <summary>Railbound: called for each impact on a plain surface (point, normal).</summary>
+        public static System.Action<Vector3, Vector3> GroundImpact;
+
         public string SurfaceTag;
         public GameObject ParticleFXPrefab;
         private static bool Instantiated;
@@ -170,6 +173,8 @@ namespace JUTPS.FX
         public static void InstantiateParticleFX(SurfaceFX[] SurfaceFx, string SurfaceTag = "Untagged", Vector3 Postion = default, Quaternion Rotation = default, Transform parent = null, float TimeToDestroy = 5f)
         {
             Instantiated = false;
+            // Railbound: dust above the grass where a bullet hits the ground (not a body); the rotation's forward is the surface normal
+            if (GroundImpact != null && (SurfaceTag == "Untagged" || SurfaceTag == "Ground" || SurfaceTag == "Concrete")) GroundImpact(Postion, Rotation * Vector3.forward);
 
             for (int i = 0; i < SurfaceFx.Length; i++)
             {

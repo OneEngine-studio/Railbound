@@ -684,6 +684,7 @@ namespace Railbound.Vehicles
             lastObservedPos = transform.position;
 
             if (IsAuthority && Time.unscaledTime >= nextWatch) { nextWatch = Time.unscaledTime + 0.25f; WatchOccupants(); }
+            UpdateWheelDust();
 
             // everyone in a seat is placed by its VehicleOccupant (also late joiners and characters that spawned after the vehicle)
             var s = Seats;

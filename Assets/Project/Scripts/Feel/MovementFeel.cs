@@ -131,6 +131,7 @@ namespace Railbound.Feel
                         float hard = Mathf.InverseLerp(MinLandSpeed, HardLandSpeed, t.fallSpeed);
                         Play(landClip, p, Mathf.Lerp(0.4f, 1f, hard), local);
                         if (local) CameraFeel.Land(Mathf.Lerp(0.35f, 1f, hard));
+                        GroundFx.Landing(p, hard);
                         Landings++;
                     }
                     t.airTime = 0f; t.fallSpeed = 0f;

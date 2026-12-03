@@ -328,6 +328,7 @@ namespace Railbound.BR
                 ringMaterial = new Material(src) { name = "StormRing (runtime)" };
                 if (ringMaterial.HasProperty(UseVertexColorId)) ringMaterial.SetFloat(UseVertexColorId, 1f);   // the alpha ramp comes from the mesh
                 rend.sharedMaterial = ringMaterial;
+                if (Railbound.Feel.GroundFx.Source == null) Railbound.Feel.GroundFx.Source = src;   // dust, loot beams
             }
 
             ringVisualTransform = go.transform;

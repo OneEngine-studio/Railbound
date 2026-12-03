@@ -75,6 +75,12 @@ namespace Railbound.BR
         }
 
         public static int RegisteredCount => layoutItems.Count;
+        /// <summary>Every loot item this machine knows of: the placed loot, then the drops (some may be taken or gone by now).</summary>
+        public static IEnumerable<GameObject> AllItems()
+        {
+            for (int i = 0; i < layoutItems.Count; i++) yield return layoutItems[i];
+            if (Instance != null) foreach (var go in Instance.dynamicItems.Values) yield return go;
+        }
         /// <summary>The placed loot item with this id (it may be hidden by now: taken), or null.</summary>
         public static GameObject ItemById(int id)
         {

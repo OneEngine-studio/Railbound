@@ -83,6 +83,12 @@ namespace Railbound.UI
                 yield return new WaitForSecondsRealtime(1.5f);
                 r.AppendLine($"loot: {loot.ItemName} at {loot.transform.position.ToString("F1")}, lights near it {FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => Vector3.Distance(l.transform.position, loot.transform.position) < 2f)}");
                 yield return Shot("1_loot");
+                Vector3 far = loot.transform.position + new Vector3(0f, 0f, -18f);
+                far.y = Ground(far) + 0.05f;
+                Put(far, 0f); Look(0f, 6f);
+                yield return new WaitForSecondsRealtime(1.5f);
+                r.AppendLine($"loot beams: {Feel.LootBeams.Count} in the world, {Feel.LootBeams.Drawn} drawn");
+                yield return Shot("1b_loot_far");
             }
 
             // 2. bullets into the ground 7 m ahead
@@ -118,8 +124,10 @@ namespace Railbound.UI
                 yield return new WaitForSecondsRealtime(0.2f);
                 while (t < 3f && !pc.IsGrounded) { t += Time.unscaledDeltaTime; yield return null; }
                 yield return new WaitForSecondsRealtime(0.08f);
-                r.AppendLine($"landing after {t:0.00}s");
+                r.AppendLine($"landing after {t:0.00}s, landing puffs {Feel.GroundFx.Landings}");
                 yield return Shot("4_landing");
+                yield return new WaitForSecondsRealtime(0.3f);
+                yield return Shot("4b_landing_later");
             }
 
             // 4. the storm wall from 12 m inside it, looking out
@@ -155,6 +163,7 @@ namespace Railbound.UI
                 Vehicles.VehicleTestAid.Brake = 0f;
             }
 
+            r.AppendLine($"ground fx: impacts {Feel.GroundFx.Impacts}, landings {Feel.GroundFx.Landings}, wheel puffs {Feel.GroundFx.WheelPuffs}");
             File.WriteAllText(Path.Combine(dir, "fx.txt"), r.ToString());
             Debug.Log("[FxSurvey] DONE\n" + r);
         }
