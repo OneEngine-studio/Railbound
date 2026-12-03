@@ -169,6 +169,31 @@ namespace Railbound.UI
                 if (map != null) map.SetMarker(1000 + p.Id, p.Position, ColorOf(p.Kind));
                 if (cam != null) Draw(p, cam, me != null ? me.transform.position : cam.transform.position);
             }
+            Unstack();
+            // the full map shows them itself: the on-screen markers wait
+            bool mapOpen = map != null && map.IsFullMapOpen;
+            canvas.enabled = !mapOpen;
+        }
+
+        // two markers at about the same place (most often both held to one screen edge): the later one moves aside
+        private void Unstack()
+        {
+            const float gap = 46f;
+            var placed = new List<RectTransform>();
+            foreach (var p in Pings)
+            {
+                if (!views.TryGetValue(p.Id, out var v)) continue;
+                var rt = v.root;
+                for (int guard = 0; guard < 6; guard++)
+                {
+                    bool clash = false;
+                    foreach (var other in placed)
+                        if ((other.anchoredPosition - rt.anchoredPosition).sqrMagnitude < gap * gap) { clash = true; break; }
+                    if (!clash) break;
+                    rt.anchoredPosition += new Vector2(0f, rt.anchoredPosition.y > 540f ? -gap : gap);
+                }
+                placed.Add(rt);
+            }
         }
 
         private void Draw(Ping p, Camera cam, Vector3 from)
