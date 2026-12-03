@@ -162,6 +162,7 @@ namespace Railbound.UI
 
             // the full-screen menus of the top navigation; they go back to PLAY when they close
             Action backToPlay = () => { currentNavIndex = 0; RefreshNavTabsVisual(); };
+            PromoteHeader();   // before the menus are built: they leave out their own navigation when the header is shared
             settingsScreen = LobbyReachSettings.Find();
             if (settingsScreen != null)
             {
@@ -638,6 +639,47 @@ namespace Railbound.UI
             }
         }
 
+        // ---- the lobby shell (RB UI Kit, phase 4): one header on every tab
+        // The header (tabs, profile, coins, settings) stays on screen above the full-screen menus and the operator screen, which fade
+        // the rest of the lobby out; the server status in the footer stays too. It gets its own canvas above them and ignores the
+        // lobby's fade. The selected tab is marked by an amber bar under it (it was a white block).
+        private Transform sharedHeader;
+        private void PromoteHeader()
+        {
+            sharedHeader = FindDeep(transform, "Top_Header");
+            if (sharedHeader == null) { Debug.LogWarning("[YellowHUD] No Top_Header: each menu draws its own navigation."); return; }
+            KeepAboveMenus(sharedHeader.gameObject, true);
+            if (footerPingText != null) KeepAboveMenus(footerPingText.gameObject, false);
+            LobbyMenuScreen.SharedHeader = true;
+            if (navSelectedIndicators != null)
+                foreach (var ind in navSelectedIndicators)
+                {
+                    if (ind == null) continue;
+                    ind.color = Kit.RBTheme.Signal;
+                    ind.sprite = Kit.RBTheme.Pixel;
+                    var r = ind.rectTransform;
+                    r.anchorMin = new Vector2(0f, 0f); r.anchorMax = new Vector2(1f, 0f); r.pivot = new Vector2(0.5f, 0f);
+                    r.offsetMin = new Vector2(14f, 0f); r.offsetMax = new Vector2(-14f, 3f);
+                }
+            Debug.Log("[YellowHUD] Shared header: " + sharedHeader.name);
+        }
+
+        private static void KeepAboveMenus(GameObject go, bool clicks)
+        {
+            var c = go.GetComponent<Canvas>(); if (c == null) c = go.AddComponent<Canvas>();
+            c.overrideSorting = true; c.sortingOrder = 70;   // the menus are 60
+            if (clicks && go.GetComponent<GraphicRaycaster>() == null) go.AddComponent<GraphicRaycaster>();
+            var g = go.GetComponent<CanvasGroup>(); if (g == null) g = go.AddComponent<CanvasGroup>();
+            g.ignoreParentGroups = true; g.alpha = 1f; g.blocksRaycasts = clicks; g.interactable = clicks;
+        }
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t) { var f = FindDeep(c, name); if (f != null) return f; }
+            return null;
+        }
+
         private void RefreshNavTabsVisual()
         {
             if (navButtons == null) return;
@@ -651,7 +693,9 @@ namespace Railbound.UI
                 if (navLabels != null && i < navLabels.Length && navLabels[i] != null)
                 {
                     // MW look: the selected tab is a white block (Indicator_Selected) with dark text, the rest stay soft white
-                    navLabels[i].color = isSelected ? new Color(0.05f, 0.055f, 0.065f, 1f) : new Color(0.96f, 0.96f, 0.97f, 0.78f);
+                    // RB UI Kit: the selected tab is bright with an amber bar under it (sharedHeader); without the shell, the old white block
+                    navLabels[i].color = sharedHeader != null ? (isSelected ? Kit.RBTheme.Text : Kit.RBTheme.TextDim)
+                                       : isSelected ? new Color(0.05f, 0.055f, 0.065f, 1f) : new Color(0.96f, 0.96f, 0.97f, 0.78f);
                     navLabels[i].fontStyle = isSelected ? FontStyles.Bold : FontStyles.Normal;
                 }
             }
