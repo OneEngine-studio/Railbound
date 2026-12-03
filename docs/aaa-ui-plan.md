@@ -18,7 +18,7 @@ built and checked with screenshots before the next starts.
 | B4 | Lobby footer | The ping readout ("PING 3573 MS") runs into the "Development Build" watermark and is cut. |
 | B5 | Full map (M) | The ALIVE / KILLS card sits on top of the map's column letters (D, E, F); world loot markers draw over the map; the HUD stays on underneath. |
 | B6 | HUD vitals | The medkit count next to HEALTH is cut ("⊕ 2:"). |
-| B7 | HUD | The empty grey bar across the top of the screen (above ALIVE / KILLS) has no meaning when there is no zone shrinking. |
+| B7 | HUD | The grey bar across the top of the screen is the compass tape with no heading marks (fixed with the compass in phase 2). |
 | B8 | Results | "VICTORY ROYALE" is another game's trademark phrase. Railbound needs its own win title. |
 | B9 | Store | Operators show two letters (MG, KV, SR...) in place of a portrait. |
 
@@ -129,7 +129,7 @@ Switching tabs closes the previous screen for good (B1).
 
 | Phase | Work | Check |
 |---|---|---|
-| 0 | Bugs B1-B9 that are not part of a redesign (B1, B4, B5, B6, B7, B8) | `-lobbytour`, `-uisurvey`, map test |
+| 0 | Bugs that are not part of a redesign: B1, B4, B5, B6, B8 (done, 56d84d22: checked with `-lobbytour` and the map test) | `-lobbytour`, map test |
 | 1 | RB UI Kit (tokens, widgets, key caps, sounds) with a test scene of every widget | screenshot of the widget sheet |
 | 2 | HUD: top strip, compass, minimap, vitals, weapon card, abilities, kill feed, toasts | `-uisurvey` + combat test aids |
 | 3 | HUD: full map, death, spectate, results, pause | map / standings tests |
@@ -141,6 +141,6 @@ Each phase is built and screenshotted locally before the next; nothing is deploy
 
 ## 6. Open decisions
 
-1. Accent colour: signal amber (#FFB547) as proposed, or keep the current white-only look, or another colour.
-2. Win title in place of "VICTORY ROYALE".
+1. Accent colour: signal amber (#FFB547), chosen.
+2. Win title: LAST TRAIN STANDING (in place of "VICTORY ROYALE"), until you pick another.
 3. Store portraits: render from the 3D operator (no new art) now, or wait for painted art.
