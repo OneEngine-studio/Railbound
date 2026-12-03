@@ -75,6 +75,8 @@ namespace Railbound.BR
         }
 
         public static int RegisteredCount => layoutItems.Count;
+        /// <summary>The placed loot item with this id (it may be hidden by now: taken), or null.</summary>
+        public static GameObject ItemById(int id) => id >= 0 && id < layoutItems.Count ? layoutItems[id] : null;
         public static int TakenCount => Instance != null && Instance.IsSpawned ? Instance.taken.Count : 0;
 
         // ------------------------------------------------------------------ network

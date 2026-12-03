@@ -116,6 +116,7 @@ namespace Railbound.UI
                 if (item != null && item.GetComponentInParent<JUTPS.InventorySystem.JUInventory>() == null)
                     return Add(Kind.Loot, (string.IsNullOrEmpty(item.ItemName) ? "LOOT" : item.ItemName).ToUpperInvariant(), null, Vector3.zero, item.transform.position + Vector3.up * 0.5f, 25f);
                 if (c.GetComponentInParent<Gameplay.MedkitPickup>() != null) return Add(Kind.Loot, "MEDKIT", null, Vector3.zero, hit.point + Vector3.up * 0.5f, 25f);
+                if (c.GetComponentInParent<Gameplay.ArmorPlatePickup>() != null) return Add(Kind.Loot, "ARMOR PLATE", null, Vector3.zero, hit.point + Vector3.up * 0.5f, 25f);
                 if (c.GetComponentInParent<Gameplay.AmmoBoxPickup>() != null) return Add(Kind.Loot, "AMMO", null, Vector3.zero, hit.point + Vector3.up * 0.5f, 25f);
                 var vehicle = c.GetComponentInParent<Vehicles.RailboundVehicle>();
                 if (vehicle != null) return Add(Kind.Vehicle, vehicle.DisplayName.ToUpperInvariant(), vehicle.transform, Vector3.up * 2.4f, hit.point, 25f);

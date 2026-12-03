@@ -38,6 +38,8 @@ namespace JUTPS
 
 		/// <summary>Railbound: false drops the damage (victim, attacker), e.g. a squadmate's shot. Null = every hit counts.</summary>
 		public static System.Func<JUHealth, GameObject, bool> DamageFilter;
+		/// <summary>Railbound: body armor. Given the victim and the damage, returns what gets through to health (the rest is soaked up). Null = all of it.</summary>
+		public static System.Func<JUHealth, float, float> Absorb;
 		/// <summary>The weapon of the last attack (credited for weapon mastery when it kills).</summary>
 		[System.NonSerialized] public string LastAttackWeapon = "";
 		/// <summary>Whether the last hit THIS machine applied struck the head, and when (Time.time). The kill popup shows "HEADSHOT KILL" from it.</summary>
@@ -71,7 +73,8 @@ namespace JUTPS
 				LastAttackWeapon = PendingAttackWeapon ?? "";
 			}
 
-			Health -= damage;
+			float dealt = Absorb != null ? Absorb(this, damage) : damage;   // armor first
+			Health -= dealt;
 			LimitHealth();
 			Invoke(nameof(CheckHealthState), 0.016f);
 

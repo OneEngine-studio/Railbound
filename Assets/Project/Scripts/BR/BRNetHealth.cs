@@ -26,6 +26,10 @@ namespace Railbound.BR
         private readonly NetworkVariable<float> netHealth = new NetworkVariable<float>(
             -1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        // the armor plates this body wears (Railbound.Gameplay.BodyArmor), as the server counts them
+        private readonly NetworkVariable<float> netArmor = new NetworkVariable<float>(
+            0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
         private JUHealth health;
         private float lastServerValue = -1f;
         private float nextHealReport;
@@ -58,6 +62,8 @@ namespace Railbound.BR
             }
             else
             {
+                netArmor.OnValueChanged += HandleServerArmor;
+                if (netArmor.Value > 0f) HandleServerArmor(0f, netArmor.Value);
                 netHealth.OnValueChanged += HandleServerHealth;
                 ApplyServerValue(netHealth.Value);
                 // another player's or a bot's copy on this machine: its character controller does not run the death, so do it here
@@ -78,6 +84,58 @@ namespace Railbound.BR
 
         private void ServerDeath() { WeaponDrop.ServerDrop(GetComponent<JUTPS.JUCharacterController>()); }
         private void HideDeadHandWeapon() { WeaponDrop.HideHeld(gameObject); }
+
+        // ------------------------------------------------------------------ armor plates
+        private float plateRequestedAt = -99f, lastPlateAccepted = -99f;
+        private static readonly System.Collections.Generic.HashSet<int> platesUsed = new System.Collections.Generic.HashSet<int>();
+
+        /// <summary>The armor this body wears as the server last published it.</summary>
+        public float ServerArmor => netArmor.Value;
+
+        private void HandleServerArmor(float previous, float current)
+        {
+            // the owner keeps a plate it just put on until the server has answered
+            if (IsOwner && Time.time - plateRequestedAt < 1.5f && current < previous) return;
+            Railbound.Gameplay.BodyArmor.GetOrAdd(gameObject).Set(current);
+        }
+
+        /// <summary>
+        /// The owner of this player picked up the armor plate with loot id <paramref name="lootId"/>: it goes on at once here and the server
+        /// checks it (a real, untaken plate near this body). False when the armor is full already.
+        /// </summary>
+        public bool RequestPlate(int lootId)
+        {
+            var armor = Railbound.Gameplay.BodyArmor.GetOrAdd(gameObject);
+            if (armor.IsFull) return false;
+            if (!IsSpawned || IsServer) { if (!IsSpawned || ServerPlateAllowed(lootId)) armor.AddPlate(); return true; }
+            armor.AddPlate();
+            plateRequestedAt = Time.time;
+            AddPlateServerRpc(lootId);
+            return true;
+        }
+
+        [ServerRpc]
+        private void AddPlateServerRpc(int lootId)
+        {
+            if (!ServerPlateAllowed(lootId)) { Debug.LogWarning($"[Armor] plate {lootId} for {name} refused"); return; }
+            Railbound.Gameplay.BodyArmor.GetOrAdd(gameObject).AddPlate();
+        }
+
+        private bool ServerPlateAllowed(int lootId)
+        {
+            if (health == null || health.IsDead) return false;
+            if (Time.time - lastPlateAccepted < 0.3f) return false;
+            if (platesUsed.Contains(lootId)) return false;
+            var item = BRLootSync.ItemById(lootId);
+            if (item == null || item.GetComponent<Railbound.Gameplay.ArmorPlatePickup>() == null) return false;
+            if ((item.transform.position - transform.position).sqrMagnitude > 8f * 8f) return false;
+            platesUsed.Add(lootId);
+            lastPlateAccepted = Time.time;
+            return true;
+        }
+
+        /// <summary>A new match: no plate has been used yet.</summary>
+        public static void ResetPlates() => platesUsed.Clear();
 
         // ------------------------------------------------------------------ vehicle hits (knockdown)
         /// <summary>Who runs this body's physics: the server for a bot, the owner for a player.</summary>
@@ -176,6 +234,7 @@ namespace Railbound.BR
             if (health != null) { health.OnDeath.RemoveListener(HandleCopyDeath); health.OnDeath.RemoveListener(ServerDeath); health.OnDeath.RemoveListener(HideDeadHandWeapon); }
             JUHealth.OnAnyDamaged -= HandleAnyDamaged;
             netHealth.OnValueChanged -= HandleServerHealth;
+            netArmor.OnValueChanged -= HandleServerArmor;
             if (health != null) health.OnTakeDamage -= ServerDamaged;
         }
 
@@ -290,7 +349,17 @@ namespace Railbound.BR
             if (IsServer)
             {
                 if (Mathf.Abs(health.Health - netHealth.Value) > 0.01f) netHealth.Value = health.Health;
+                var worn = GetComponent<Railbound.Gameplay.BodyArmor>();
+                float armorNow = worn != null ? worn.Armor : 0f;
+                if (Mathf.Abs(armorNow - netArmor.Value) > 0.01f) netArmor.Value = armorNow;
                 return;
+            }
+
+            // a plate this machine put on that the server did not accept: back to the server's count
+            if (IsOwner && Time.time - plateRequestedAt > 1.5f)
+            {
+                var worn = GetComponent<Railbound.Gameplay.BodyArmor>();
+                if (worn != null && Mathf.Abs(worn.Armor - netArmor.Value) > 0.01f) worn.Set(netArmor.Value);
             }
 
             // a copy's speed, for a death that keeps the body's momentum

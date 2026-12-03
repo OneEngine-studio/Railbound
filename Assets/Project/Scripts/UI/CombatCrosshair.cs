@@ -36,6 +36,9 @@ namespace Railbound.UI
         public static string StyleNow => Instance != null ? Instance.style.ToString() : "-";
         public static int BodyMarkers { get; private set; }
         public static int HeadMarkers { get; private set; }
+        /// <summary>Test aid: hit markers on armor, and armor breaks shown.</summary>
+        public static int ArmorMarkers { get; private set; }
+        public static int ArmorBreaks { get; private set; }
         /// <summary>Test aid: the reload ring's fill (0..1) and whether it shows.</summary>
         public static float ReloadNow => Instance != null && Instance.reloadImage != null ? Instance.reloadImage.fillAmount : 0f;
         public static bool ReloadShown => Instance != null && Instance.reloadGroup != null && Instance.reloadGroup.alpha > 0.5f;
@@ -53,7 +56,7 @@ namespace Railbound.UI
         private readonly Image[] markerArms = new Image[4];
         private CanvasGroup markerGroup;
         private float gap = MinGap, markerBorn = -9f;
-        private bool markerHead;
+        private bool markerHead, markerArmor, markerBreak;
         private Style style;
         private Vector3 lastPos;
         private static Sprite pixel, ringSprite, thickRing;
@@ -80,7 +83,21 @@ namespace Railbound.UI
             if (Instance == null || !IsCharacterTag(tag)) return;
             bool head = JUHealth.LastHitAnyWasHead && Time.time - JUHealth.LastHitAnyTime < 0.1f;
             Instance.ShowMarker(head);
+            // the target still wears armor: the marker is armor blue (a headshot stays gold)
+            var victim = Railbound.Gameplay.BodyArmor.LastVictimOfLocalPlayer;
+            if (!head && victim != null && victim.Armor > 0f) { Instance.markerArmor = true; ArmorMarkers++; }
             if (CrosshairSettings.DamageNumbers && damage > 0f && at != Vector3.zero) Instance.ShowNumber(damage, at, head);
+        }
+
+        /// <summary>The local player broke somebody's armor: a large blue marker and the crack of the plate.</summary>
+        public static void ShowArmorBreak()
+        {
+            if (Instance == null) return;
+            Instance.markerBorn = Time.unscaledTime;
+            Instance.markerHead = Instance.markerArmor = false;
+            Instance.markerBreak = true;
+            ArmorBreaks++;
+            Railbound.Audio.GameSfx.Play2D("metal_hit_1", 0.7f);
         }
 
         // ------------------------------------------------------------------ damage numbers
@@ -138,6 +155,7 @@ namespace Railbound.UI
         {
             markerBorn = Time.unscaledTime;
             markerHead = head;
+            markerArmor = markerBreak = false;
             if (head) HeadMarkers++; else BodyMarkers++;
             var stock = JUTPS.FX.HitMarkerEffect.instance;
             if (stock != null)
@@ -201,10 +219,11 @@ namespace Railbound.UI
             float age = (Time.unscaledTime - markerBorn) / MarkerSeconds;
             if (age >= 0f && age < 1f)
             {
-                float size = (markerHead ? 1.35f : 1f) * Mathf.Lerp(1.35f, 1f, Mathf.Clamp01(age * 4f));
+                float size = (markerHead || markerBreak ? 1.35f : 1f) * Mathf.Lerp(markerBreak ? 1.8f : 1.35f, 1f, Mathf.Clamp01(age * 4f));
                 marker.localScale = new Vector3(size, size, 1f);
                 markerGroup.alpha = age < 0.55f ? 1f : 1f - (age - 0.55f) / 0.45f;
-                foreach (var arm in markerArms) arm.color = markerHead ? Head : Color.white;
+                Color markColor = markerHead ? Head : markerArmor || markerBreak ? Railbound.Gameplay.ArmorPlatePickup.Accent : Color.white;
+                foreach (var arm in markerArms) arm.color = markColor;
             }
             else markerGroup.alpha = 0f;
         }
