@@ -193,8 +193,7 @@ namespace Railbound.UI.Kit
             var r = Rect("Hint " + action, parent);
             Row(r, RBTheme.Gap2);
             KeyCap(r, key);
-            var t = Label("Action", r, action, RBTheme.Text);
-            Size(t, t.GetPreferredValues().x + 2f, 26f);
+            Label("Action", r, action, RBTheme.Text);   // sizes itself in the row (measuring it here came out too short)
             return r;
         }
 

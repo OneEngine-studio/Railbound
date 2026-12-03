@@ -216,10 +216,9 @@ namespace Railbound.UI
                 {
                     if (k.Length == 0) continue;
                     if (k.Length <= 5 && k == k.ToUpperInvariant() && k != "OR" && k != "/" && k != "WHEEL" && k != "MOUSE" && k != "DRAG") Kit.RBWidgets.KeyCap(item, k, 24f);
-                    else { var w = Kit.RBWidgets.Label("Word", item, k, Kit.RBTheme.TextDim); Kit.RBWidgets.Size(w, w.GetPreferredValues().x + 2f, 24f); }
+                    else Kit.RBWidgets.Label("Word", item, k, Kit.RBTheme.TextDim);   // the text sizes itself in the row
                 }
-                if (action.Length > 0) { var a = Kit.RBWidgets.Label("Action", item, action, Kit.RBTheme.Text); Kit.RBWidgets.Size(a, a.GetPreferredValues().x + 2f, 24f); }
-                var fit = item.gameObject.AddComponent<ContentSizeFitter>(); fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+                if (action.Length > 0) Kit.RBWidgets.Label("Action", item, action, Kit.RBTheme.Text);
             }
         }
 
