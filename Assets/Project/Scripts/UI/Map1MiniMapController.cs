@@ -636,7 +636,8 @@ namespace Railbound.UI
             _wpDistance = NewText("Distance", _wpScreen, "", 17f, TextAlignmentOptions.Center, Amber, true);
             _wpDistance.rectTransform.sizeDelta = new Vector2(120f, 22f);
             _wpDistance.rectTransform.anchoredPosition = new Vector2(0f, -22f);
-            _wpDistance.outlineWidth = 0.2f; _wpDistance.outlineColor = new Color32(0, 0, 0, 200);
+            var shadow = _wpDistance.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.8f); shadow.effectDistance = new Vector2(1.5f, -1.5f);
         }
 
         // ---------------- place names, from where each area's guards start the match (the map's own layout)
@@ -662,19 +663,25 @@ namespace Railbound.UI
                 list.Add(bot.transform.position);
             }
             if (groups.Count < 3) return;   // not all spawned yet
+            // a copy sits at the prefab's spot until the server's position arrives: wait until the areas are really apart
+            var centres = new Dictionary<string, Vector3>();
+            foreach (var kv in groups) { Vector3 sum = Vector3.zero; foreach (var v in kv.Value) sum += v; centres[kv.Key] = sum / kv.Value.Count; }
+            float spread = 0f;
+            foreach (var a in centres.Values) foreach (var b in centres.Values) spread = Mathf.Max(spread, Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z)));
+            if (spread < 120f) return;
             _poisFound = true;
             Debug.Log("[Map] place names: " + string.Join(", ", groups.Keys));
-            foreach (var kv in groups)
+            foreach (var kv in centres)
             {
-                Vector3 c = Vector3.zero;
-                foreach (var v in kv.Value) c += v;
-                c /= kv.Value.Count;
-                var label = NewText("Place " + kv.Key, _full.world, PlaceNames[kv.Key], 15f, TextAlignmentOptions.Center, new Color(1f, 1f, 1f, 0.92f), true);
-                label.rectTransform.sizeDelta = new Vector2(220f, 22f);
-                label.rectTransform.anchoredPosition = ToMap(c, _full.ppm);
-                label.characterSpacing = 6f;
-                label.outlineWidth = 0.25f; label.outlineColor = new Color32(0, 0, 0, 220);
-                _poiLabels.Add(label.rectTransform);
+                // a dark copy one pixel down and right keeps the name readable on light ground
+                var holder = NewRect("Place " + kv.Key, _full.world);
+                holder.sizeDelta = new Vector2(220f, 22f);
+                holder.anchoredPosition = ToMap(kv.Value, _full.ppm);
+                var shade = NewText("Shade", holder, PlaceNames[kv.Key], 15f, TextAlignmentOptions.Center, new Color(0f, 0f, 0f, 0.85f), true);
+                shade.rectTransform.sizeDelta = holder.sizeDelta; shade.rectTransform.anchoredPosition = new Vector2(1.5f, -1.5f); shade.characterSpacing = 6f;
+                var label = NewText("Name", holder, PlaceNames[kv.Key], 15f, TextAlignmentOptions.Center, new Color(1f, 1f, 1f, 0.95f), true);
+                label.rectTransform.sizeDelta = holder.sizeDelta; label.characterSpacing = 6f;
+                _poiLabels.Add(holder);
             }
         }
 

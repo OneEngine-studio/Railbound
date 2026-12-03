@@ -41,6 +41,8 @@ namespace Railbound.UI
             var pc = Gameplay.LocalPlayer.Controller;
             r.AppendLine($"before: cursor {Cursor.lockState}, input {pc.UseDefaultControllerInput}");
 
+            float pw = 0f;
+            while (map.PlacesFound == 0 && pw < 20f) { pw += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
             map.SetFullMap(true);
             yield return new WaitForSecondsRealtime(1.2f);
             r.AppendLine($"open: cursor {Cursor.lockState} visible {Cursor.visible}, input {pc.UseDefaultControllerInput}, places {map.PlacesFound}, zoom {map.Zoom:0.0}");
