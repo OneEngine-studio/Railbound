@@ -161,9 +161,10 @@ namespace Railbound.Feel
         }
 
         // ground colours (the shader is unlit: these show about as written)
-        private static readonly Color Dirt = new Color(0.56f, 0.49f, 0.38f, 0.5f);
-        private static readonly Color DirtDark = new Color(0.27f, 0.22f, 0.16f, 0.9f);
-        private static readonly Color Stone = new Color(0.6f, 0.59f, 0.56f, 0.4f);
+        // dry dirt is lighter and warmer than the sunlit grass, so a puff stands out from it
+        private static readonly Color Dirt = new Color(0.7f, 0.61f, 0.47f, 0.85f);
+        private static readonly Color DirtDark = new Color(0.3f, 0.24f, 0.17f, 1f);
+        private static readonly Color Stone = new Color(0.66f, 0.65f, 0.62f, 0.7f);
 
         private static bool OnTerrain(Vector3 at, out Color tint)
         {
@@ -186,7 +187,7 @@ namespace Railbound.Feel
             for (int i = 0; i < 5; i++)
             {
                 Vector3 v = (normal * Random.Range(1.2f, 3.2f) + Random.insideUnitSphere * 0.7f + Vector3.up * 0.9f) * scale;
-                Emit(ps, at + normal * 0.08f, v, Random.Range(0.22f, 0.42f) * scale, Random.Range(0.7f, 1.1f), tint);
+                Emit(ps, at + normal * 0.08f, v, Random.Range(0.3f, 0.55f) * scale, Random.Range(0.8f, 1.2f), tint);
             }
             if (dirt)
                 for (int i = 0; i < 4; i++)
@@ -204,7 +205,7 @@ namespace Railbound.Feel
             var ps = System;
             if (ps == null) return;
             OnTerrain(feet, out Color tint);
-            int n = Mathf.RoundToInt(Mathf.Lerp(8f, 18f, hard));
+            int n = Mathf.RoundToInt(Mathf.Lerp(10f, 22f, hard));
             float speed = Mathf.Lerp(1.4f, 3.2f, hard);
             for (int i = 0; i < n; i++)
             {
@@ -212,7 +213,7 @@ namespace Railbound.Feel
                 Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 Vector3 v = dir * speed * Random.Range(0.7f, 1.15f) + Vector3.up * Random.Range(0.35f, 0.9f);
                 Color c = tint; c.a *= Mathf.Lerp(0.6f, 1f, hard);
-                Emit(ps, feet + dir * 0.25f + Vector3.up * 0.2f, v, Random.Range(0.35f, 0.6f) * Mathf.Lerp(0.8f, 1.2f, hard), Random.Range(0.8f, 1.3f), c);
+                Emit(ps, feet + dir * 0.25f + Vector3.up * 0.3f, v, Random.Range(0.5f, 0.85f) * Mathf.Lerp(0.85f, 1.25f, hard), Random.Range(1f, 1.5f), c);
             }
             Landings++;
         }
@@ -227,12 +228,12 @@ namespace Railbound.Feel
             float rate = Mathf.Clamp01((speedKmh - 12f) / 60f) * 10f + Mathf.Clamp01(slip) * 14f;   // puffs per second
             carry += rate * dt;
             if (carry < 1f) return;
-            Color c = Dirt; c.a = Mathf.Lerp(0.16f, 0.32f, Mathf.Clamp01(speedKmh / 90f + slip * 0.5f));
+            Color c = Dirt; c.a = Mathf.Lerp(0.35f, 0.65f, Mathf.Clamp01(speedKmh / 90f + slip * 0.5f));
             while (carry >= 1f)
             {
                 carry -= 1f;
                 Vector3 v = -vehicleVelocity * 0.12f + Vector3.up * Random.Range(0.6f, 1.4f) + Random.insideUnitSphere * 0.6f;
-                Emit(ps, contact + Vector3.up * 0.25f + Random.insideUnitSphere * 0.15f, v, Random.Range(0.6f, 1.1f), Random.Range(1.2f, 1.8f), c);
+                Emit(ps, contact + Vector3.up * 0.3f + Random.insideUnitSphere * 0.15f, v, Random.Range(0.8f, 1.4f), Random.Range(1.3f, 2f), c);
                 WheelPuffs++;
             }
         }
