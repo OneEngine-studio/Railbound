@@ -241,12 +241,18 @@ namespace Railbound.Gameplay
             // every camera driver off, held still for a few frames (no motion blur from the cut)
             var drivers = new List<Behaviour>();
             foreach (var d in FindObjectsByType<JUCameraController>(FindObjectsSortMode.None)) if (d.enabled) { d.enabled = false; drivers.Add(d); }
-            Vector3 chest = target.position + Vector3.up * 1.3f;
-            for (int i = 0; i < 8; i++)
+            // aimed at the hands from in front and above (grass and bushes stand between a low camera and the hands)
+            var anim = target.GetComponent<Animator>();
+            Transform lh = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.LeftHand) : null;
+            Transform rh = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            for (int i = 0; i < 14; i++)
             {
-                cam.position = chest + target.forward * 1.7f - target.right * 0.9f + Vector3.up * 0.15f;
-                cam.LookAt(chest);
+                Vector3 hands = lh != null && rh != null ? (lh.position + rh.position) * 0.5f : target.position + Vector3.up * 1.3f;   // it may be walking
+                if (i < 8) cam.position = hands + target.forward * 1.1f - target.right * 0.35f + Vector3.up * 0.75f;
+                else cam.position = hands + target.forward * 0.25f + target.right * 0.2f + Vector3.up * 1.1f;   // from above
+                cam.LookAt(hands);
                 if (i == 6) Shot(name);
+                if (i == 12) Shot(name + "_top");
                 yield return null;
             }
             foreach (var d in drivers) if (d != null) d.enabled = true;

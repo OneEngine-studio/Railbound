@@ -97,6 +97,7 @@ namespace Railbound.BR
         public int MedkitsPlaced;
         public int ArmorPlaced;
         public int ThrowablesPlaced;
+        public int WeaponsPutAway;
 
         private readonly List<Vector3> usedSpawnPoints = new List<Vector3>();
         private readonly List<Vector3> usedLootPoints = new List<Vector3>();
@@ -165,7 +166,7 @@ namespace Railbound.BR
             BRLootSync.EndLayout();
 
             Debug.Log($"[BRMatchSetup] seed={ActiveSeed} bots={BotsPlaced} playerSpawns={PlayerSpawnsReady} " +
-                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} grenades+melee={ThrowablesPlaced} " +
+                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} grenades+melee={ThrowablesPlaced} putAway={WeaponsPutAway} " +
                       $"lootPoints={LootPointsUsed}/{LootPointsAvailable}");
         }
 
@@ -350,6 +351,11 @@ namespace Railbound.BR
                 WeaponsPlaced++;
                 placed++;
             }
+
+            // The map's own guns past the quota stayed where the demo scene had them: frozen in the air over this terrain and outside the
+            // synced loot layout. They are put away on every peer (still the models for clones and for the guns dead players drop).
+            for (int i = placed; i < originals.Count; i++)
+                if (originals[i] != null && originals[i].gameObject.activeSelf) { originals[i].gameObject.SetActive(false); WeaponsPutAway++; }
 
             int guard = 0;
             while (placed < ScatteredWeapons && guard++ < ScatteredWeapons * 4)
