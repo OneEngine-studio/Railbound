@@ -114,8 +114,10 @@ namespace Railbound.Gameplay
             {
                 if (!go.activeInHierarchy) continue;
                 if (go.transform.position.y < -1000f) continue;   // models kept out of sight far below the map
-                var rends = go.GetComponentsInChildren<Renderer>();
-                if (rends.Length == 0) continue;
+                // only the parts that are drawn: a hidden part's bounds are empty at the world origin and stretched the shape to (0,0,0)
+                var rends = new List<Renderer>();
+                foreach (var r in go.GetComponentsInChildren<Renderer>()) if (r.enabled && r.gameObject.activeInHierarchy && r.bounds.size.sqrMagnitude > 1e-6f) rends.Add(r);
+                if (rends.Count == 0) continue;
                 Bounds b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds);
                 items++;
                 if (grenade) grenades++;
