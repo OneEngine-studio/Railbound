@@ -286,7 +286,7 @@ namespace Railbound.Drop
             want = KeepInside(r, want);
             velocity = Vector3.MoveTowards(velocity, want, DropTuning.AirAccel * dt);
 
-            float targetPitch = 55f + 30f * Mathf.Max(0f, y) - 25f * Mathf.Max(0f, -y);
+            float targetPitch = 70f + 18f * Mathf.Max(0f, y) - 25f * Mathf.Max(0f, -y);   // belly to the ground; head down in a dive
             pitch = Mathf.MoveTowards(pitch, targetPitch, 90f * dt);
             roll = Mathf.MoveTowards(roll, -input.x * 20f, 80f * dt);
 
@@ -478,8 +478,11 @@ namespace Railbound.Drop
         private void Pin()
         {
             var dir = DropDirector.Instance;
-            if (Phase == DropPhase.Aboard && dir != null && dir.Route.IsValid)
+            DropPhase p = Phase;
+            if (p == DropPhase.Aboard && dir != null && dir.Route.IsValid)
                 transform.SetPositionAndRotation(CabinPoint(dir.Route, DropDirector.Now), Quaternion.Euler(0f, yaw, 0f));
+            else if (p == DropPhase.Freefall || p == DropPhase.Parachute)
+                transform.rotation = Quaternion.Euler(pitch, yaw, roll);   // JU straightens the body up every frame
             if (rb != null && rb.isKinematic) { rb.position = transform.position; rb.rotation = transform.rotation; }
             if (cc != null)
             {
@@ -702,7 +705,17 @@ namespace Railbound.Drop
             foreach (var c in canopy.GetComponentsInChildren<Collider>(true)) Destroy(c);
             if (own)
             {
-                if (ownCanopy == null) ownCanopy = Resources.Load<Material>("Drop/Parachute_Own");
+                if (ownCanopy == null)
+                {
+                    // the player's own canopy: plain signal amber (the camo texture under an amber tint came out almost black)
+                    var src = Resources.Load<Material>("Drop/Parachute_Own");
+                    if (src != null)
+                    {
+                        ownCanopy = new Material(src) { name = "Parachute_Own (amber)" };
+                        if (ownCanopy.HasProperty("_BaseColorMap")) ownCanopy.SetTexture("_BaseColorMap", null);
+                        if (ownCanopy.HasProperty("_BaseColor")) ownCanopy.SetColor("_BaseColor", new Color(1f, 0.62f, 0.2f));
+                    }
+                }
                 if (ownCanopy != null) foreach (var r in canopy.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = ownCanopy;
             }
             canopyOpen = 0f;

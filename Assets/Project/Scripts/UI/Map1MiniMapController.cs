@@ -886,7 +886,7 @@ namespace Railbound.UI
             if (!hasZone) return;
             zc = zm.CurrentCenter; zr = zm.CurrentRadius;
             tc = zm.TargetCenter; tr = zm.TargetRadius;
-            if (_player != null) outside = !zm.IsPositionInSafeZone(_player.position);
+            if (_player != null && !Railbound.Drop.DropRider.IsDropping(_player.gameObject)) outside = !zm.IsPositionInSafeZone(_player.position);
         }
 
         private void UpdateRings(MapView v, bool hasZone, Vector3 zc, float zr, Vector3 tc, float tr)

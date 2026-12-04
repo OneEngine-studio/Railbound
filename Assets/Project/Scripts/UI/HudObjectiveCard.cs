@@ -46,7 +46,7 @@ namespace Railbound.UI
             if (phaseText != null) phaseText.text = phase;
 
             float edge = 0f; bool inside = true;
-            if (_player != null)
+            if (_player != null && !Railbound.Drop.DropRider.IsDropping(_player.gameObject))
             {
                 Vector3 c = zm.CurrentCenter;
                 float d = Vector2.Distance(new Vector2(_player.position.x, _player.position.z), new Vector2(c.x, c.z));

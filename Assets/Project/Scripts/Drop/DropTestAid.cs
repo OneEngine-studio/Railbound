@@ -63,7 +63,7 @@ namespace Railbound.Drop
         {
             if (rider == null) return "no rider";
             var cam = Camera.main;
-            return $"phase {rider.Phase}, pos {rider.transform.position:F0}, height {rider.HeightAboveGround:F0} m, v {rider.Velocity:F1} ({rider.Velocity.magnitude:F1} m/s), " +
+            return $"phase {rider.Phase}, pos {rider.transform.position:F0}, body {rider.transform.eulerAngles:F0}, height {rider.HeightAboveGround:F0} m, v {rider.Velocity:F1} ({rider.Velocity.magnitude:F1} m/s), " +
                    $"camera {(DropCamera.Active ? "drop" : "tps")} at {(cam != null ? Vector3.Distance(cam.transform.position, rider.transform.position) : -1f):F1} m, banner '{DropHud.BannerShown}'";
         }
 

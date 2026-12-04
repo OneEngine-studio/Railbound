@@ -69,7 +69,7 @@ namespace Railbound.Drop
             bannerText.rectTransform.sizeDelta = new Vector2(10f, 30f);
             bannerKey = RBWidgets.KeyCapFor(row, "Jump", "SPACE", 28f);
 
-            aboardText = RBWidgets.Label("Aboard", holder, "", RBTheme.TextDim, TextAlignmentOptions.Center);
+            aboardText = RBWidgets.Text("Aboard", holder, "", RBTheme.SizeLabel, RBTheme.Weight.SemiBold, RBTheme.Text, TextAlignmentOptions.Center, RBTheme.TrackLabel, true);
             RBWidgets.Place(aboardText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(460f, 22f));
         }
 
@@ -139,7 +139,7 @@ namespace Railbound.Drop
             var route = director != null ? director.Route : default;
             DropPhase phase = rider != null ? rider.Phase : DropPhase.None;
             double now = DropDirector.Now;
-            bool paused = JUTPS.JUPauseGame.IsPaused;
+            bool paused = JUTPS.JUPauseGame.IsPaused || Railbound.UI.Map1MiniMapController.FullMapOpen;
 
             // ---- banner (aboard) ----
             string banner = "";

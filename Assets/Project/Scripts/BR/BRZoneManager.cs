@@ -707,6 +707,7 @@ namespace Railbound.BR
                 var h = stormTargets[i];
                 if (h == null) { stormTargets.RemoveAt(i); continue; }
                 if (h.IsDead) continue;
+                if (Railbound.Drop.DropRider.IsDropping(h.gameObject)) continue;   // the plane flies in from outside the ring
 
                 Vector3 pos = h.transform.position;
                 float dx = pos.x - center.x, dz = pos.z - center.z;
