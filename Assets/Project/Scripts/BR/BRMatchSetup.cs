@@ -42,6 +42,8 @@ namespace Railbound.BR
         public float ClearanceRadius = 0.9f;
         [Tooltip("Max horizontal gap between the terrain hit and the NavMesh.")]
         public float NavMeshSnapDistance = 2.5f;
+        [Tooltip("A spot is refused when the NavMesh there is this far above the terrain (it is on a rock or a roof, not the ground).")]
+        public float MaxNavAboveGround = 0.8f;
         public int MaxAttemptsPerPoint = 60;
 
         [Header("Spawns")]
@@ -499,13 +501,8 @@ namespace Railbound.BR
             // Some weapons start parented to the train or a building; detach them so they stay on the ground.
             item.SetParent(lootRoot, true);
             item.SetPositionAndRotation(groundPoint + Vector3.up * 0.4f, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
-            var rb = item.GetComponent<Rigidbody>();
-            if (rb != null && !rb.isKinematic)
-            {
-                rb.velocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
-            }
             item.gameObject.SetActive(true);
+            SettleOnGround(item.GetComponent<Rigidbody>());
             Physics.SyncTransforms();
             BRLootSync.Register(item.gameObject);
         }
@@ -517,12 +514,21 @@ namespace Railbound.BR
             clone.name = template.name + " (random loot)";
             clone.SetActive(true);
             BRLootSync.Register(clone);
-            var rb = clone.GetComponent<Rigidbody>();
-            if (rb != null && !rb.isKinematic)
-            {
-                rb.velocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
-            }
+            SettleOnGround(clone.GetComponent<Rigidbody>());
+        }
+
+        /// <summary>
+        /// A gun is put down 0.4 m over its spot and falls the rest of the way. Some gun models are frozen (kinematic: the P226 Dual),
+        /// so they stayed up there; every loose gun gets gravity, no speed, and is woken so it drops even after being moved.
+        /// </summary>
+        public static void SettleOnGround(Rigidbody rb)
+        {
+            if (rb == null) return;
+            rb.isKinematic = false;
+            rb.useGravity = true;
+            rb.velocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.WakeUp();
         }
 
         // ------------------------------------------------------------------ terrain sampling
@@ -638,7 +644,12 @@ namespace Railbound.BR
                 return Reject("blocked:" + overlaps[i].name);
             }
 
-            point = nav.position;
+            // The spot sits on the terrain under the NavMesh point, not on the NavMesh itself: the NavMesh floats a little above the
+            // ground and SamplePosition may snap onto a rock or roof a few metres up, which left guns hanging in the air.
+            var terrain = hit.collider.GetComponent<Terrain>();
+            float ground = terrain != null ? terrain.SampleHeight(nav.position) + terrain.transform.position.y : hit.point.y;
+            if (nav.position.y - ground > MaxNavAboveGround) return Reject("navAboveGround");
+            point = new Vector3(nav.position.x, ground, nav.position.z);
             return true;
         }
     }

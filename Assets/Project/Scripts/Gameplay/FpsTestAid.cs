@@ -103,17 +103,24 @@ namespace Railbound.Gameplay
         {
             int items = 0, grenades = 0, floating = 0;
             var worst = new List<string>();
+            // every item on the ground: the guns, grenades and melee weapons, and the rest of the synced loot (ammo, medkits, plates)
+            var seen = new HashSet<GameObject>();
+            var all = new List<(GameObject go, string name, bool grenade)>();
             foreach (var it in FindObjectsByType<JUItem>(FindObjectsSortMode.None))
+                if (it != null && it.GetComponentInParent<JUInventory>() == null && seen.Add(it.gameObject)) all.Add((it.gameObject, it.ItemName, it is ThrowableItem));
+            foreach (var go in Railbound.BR.BRLootSync.AllItems())
+                if (go != null && seen.Add(go)) all.Add((go, go.name.Replace("(Clone)", "").Trim(), false));
+            foreach (var (go, name, grenade) in all)
             {
-                if (it == null || !it.gameObject.activeInHierarchy || it.GetComponentInParent<JUInventory>() != null) continue;
-                if (it.transform.position.y < -1000f) continue;   // models kept out of sight far below the map
-                var rends = it.GetComponentsInChildren<Renderer>();
+                if (!go.activeInHierarchy) continue;
+                if (go.transform.position.y < -1000f) continue;   // models kept out of sight far below the map
+                var rends = go.GetComponentsInChildren<Renderer>();
                 if (rends.Length == 0) continue;
                 Bounds b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds);
                 items++;
-                if (it is ThrowableItem) grenades++;
-                float gap = GapBelow(it.transform, b);
-                if (gap > 0.35f) { floating++; worst.Add($"{it.ItemName} at {it.transform.position:F1} {gap:F1} m up"); }
+                if (grenade) grenades++;
+                float gap = GapBelow(go.transform, b);
+                if (gap > 0.35f) { floating++; worst.Add($"{name} at {go.transform.position:F1} {gap:F1} m up"); }
             }
             Line($"loot lying in the world: {items} ({grenades} grenades)");
             foreach (var w in worst) Line("  in the air: " + w);
@@ -262,6 +269,7 @@ namespace Railbound.Gameplay
             var seen = new Dictionary<JUCharacterController, int>();
             var good = new Dictionary<JUCharacterController, int>();
             var leftSeen = new Dictionary<JUCharacterController, string>();
+            var gap = new Dictionary<JUCharacterController, float>();   // how much the left pistol sits further from its hand than the right one
             JUCharacterController shotOf = null;
             float t = 0f;
             while (t < 70f)
@@ -273,7 +281,17 @@ namespace Railbound.Gameplay
                     if (r == null || r.ItemName != "P226 Dual") continue;
                     var l = c.Inventory.HoldableItemInUseInLeftHand;
                     seen[c] = (seen.TryGetValue(c, out int n) ? n : 0) + 1;
-                    if (l != null && l == r.DualItemToWielding && l.gameObject.activeInHierarchy) good[c] = (good.TryGetValue(c, out int g) ? g : 0) + 1;
+                    if (l != null && l == r.DualItemToWielding && l.gameObject.activeInHierarchy)
+                    {
+                        good[c] = (good.TryGetValue(c, out int g) ? g : 0) + 1;
+                        var lh = c.anim != null ? c.anim.GetBoneTransform(HumanBodyBones.LeftHand) : null;
+                        var rh = c.anim != null ? c.anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+                        if (lh != null && rh != null)
+                        {
+                            float dl = Vector3.Distance(lh.position, l.transform.position), dr = Vector3.Distance(rh.position, r.transform.position);
+                            gap[c] = Mathf.Max(gap.TryGetValue(c, out float old) ? old : 0f, Mathf.Abs(dl - dr));
+                        }
+                    }
                     else leftSeen[c] = l == null ? "empty" : $"{l.name} (active {l.gameObject.activeInHierarchy}, unlocked {l.Unlocked}, partner {l == r.DualItemToWielding})";
                     if (shotOf == null && t > 3f) shotOf = c;
                 }
@@ -281,14 +299,17 @@ namespace Railbound.Gameplay
                 t += 0.5f; yield return new WaitForSecondsRealtime(0.5f);
             }
             int holders = seen.Count, ok = 0;
+            float worstGap = 0f;
             foreach (var kv in seen)
             {
                 int g = good.TryGetValue(kv.Key, out int x) ? x : 0;
                 Line($"{kv.Key.name}: held the P226 Dual in {kv.Value} looks, the left pistol too in {g}" + (leftSeen.TryGetValue(kv.Key, out string ls) ? "; left hand otherwise: " + ls : ""));
                 if (g >= kv.Value - 1) ok++;   // one look may fall between the switch and the left hand's item
+                if (gap.TryGetValue(kv.Key, out float d)) { Line($"  {kv.Key.name}: the left pistol sits {d:F2} m further from its hand than the right one does"); worstGap = Mathf.Max(worstGap, d); }
             }
             Check(holders > 0, $"another character held the P226 Dual ({holders})");
             Check(ok == holders, $"each of them had the left pistol in the left hand ({ok} of {holders})");
+            if (gap.Count > 0) Check(worstGap < 0.12f, $"the left pistol sits in the left hand as the right one does in the right (worst difference {worstGap:F2} m)");
         }
     }
 }

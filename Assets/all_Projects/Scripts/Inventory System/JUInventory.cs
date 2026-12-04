@@ -94,6 +94,7 @@ namespace JUTPS.InventorySystem
             //HoldableItensRightHand = HoldableItensRightHand ?? GetAllItemsOnCharacterHand(gameObject, true);
             JUCharacter = GetComponent<JUTPS.CharacterBrain.JUCharacterBrain>();
 
+            GiveDualPistolsTheirPartner();
             SetupItems();
             CorrectSwitchIDs(HoldableItensLeftHand);
             CorrectSwitchIDs(HoldableItensRightHand);
@@ -307,6 +308,49 @@ namespace JUTPS.InventorySystem
             var partner = item.DualItemToWielding;
             partner.Unlocked = true;
             if (partner.ItemQuantity <= 0) partner.ItemQuantity = 1;
+        }
+
+        /// <summary>
+        /// Railbound: a dual pistol (ForceDualWielding) in the right hand needs its second pistol in the left hand. The players' character
+        /// has the pair; the map's bots got the P226 Dual added to the right hand only, so they held one "dual" pistol in a two-pistol
+        /// pose with nothing in the left hand. A missing partner is found by name in the left hand, or made: a copy of the right pistol
+        /// under the left hand bone, placed as its mirror image (the rig mirrors the hand bones, as in the players' character).
+        /// Runs before the items are set up, the same on every machine.
+        /// </summary>
+        private void GiveDualPistolsTheirPartner()
+        {
+            if (IsALoot) return;
+            var anim = GetComponent<Animator>();
+            if (anim == null || !anim.isHuman) return;
+            Transform rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand), leftHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (rightHand == null || leftHand == null) return;
+            var lefts = leftHand.GetComponentsInChildren<JUHoldableItem>(true);
+            foreach (var right in rightHand.GetComponentsInChildren<JUHoldableItem>(true))
+            {
+                if (right == null || !right.ForceDualWielding || right.DualItemToWielding != null) continue;
+                JUHoldableItem partner = null;
+                foreach (var l in lefts) if (l != null && l.ItemName == right.ItemName) { partner = l; break; }
+                if (partner == null)
+                {
+                    var t = right.transform;
+                    var copy = Instantiate(right.gameObject, leftHand);
+                    copy.name = right.gameObject.name + " (left hand)";
+                    // The rig's hand bones are mirror images across their local X: the players' character's authored left
+                    // pistol sits at the right one's pose reflected that way (within ~11 degrees).
+                    Vector3 p = t.localPosition; Quaternion q = t.localRotation;
+                    copy.transform.localPosition = new Vector3(-p.x, p.y, p.z);
+                    copy.transform.localRotation = new Quaternion(q.x, -q.y, -q.z, q.w);
+                    copy.transform.localScale = t.localScale;
+                    partner = copy.GetComponent<JUHoldableItem>();
+                    if (partner == null) { Destroy(copy); continue; }
+                    partner.IsLeftHandItem = true;
+                    partner.ForceDualWielding = false;
+                    partner.DualItemToWielding = null;
+                    partner.OppositeHandPosition = null;
+                    partner.ItemWieldPositionID = 3;   // the left pistol's hold point, as in the players' character
+                }
+                right.DualItemToWielding = partner;
+            }
         }
 
         public static void PickUpNearbyItem(JUInventory InventoryToAddItem)
