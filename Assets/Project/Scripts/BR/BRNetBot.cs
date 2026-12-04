@@ -50,6 +50,15 @@ namespace Railbound.BR
         private readonly NetworkVariable<int> rightHandItem = new NetworkVariable<int>(
             -1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        // where the bot is in the match's opening drop (Railbound.Drop.DropPhase); the server flies bots
+        private readonly NetworkVariable<byte> dropPhase = new NetworkVariable<byte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        public byte DropPhaseValue
+        {
+            get => IsSpawned ? dropPhase.Value : (byte)0;
+            set { if (IsSpawned && IsServer && dropPhase.Value != value) dropPhase.Value = value; }
+        }
+
         private JUInventory inventory;
         private Rigidbody body;
 

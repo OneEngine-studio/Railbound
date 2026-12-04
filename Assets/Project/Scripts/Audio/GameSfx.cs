@@ -10,7 +10,7 @@ namespace Railbound.Audio
     public static class GameSfx
     {
         // licensed clips first, then Creative Commons 0 ones
-        private static readonly string[] Folders = { "Audio/Sonniss/", "Audio/CC0/" };
+        private static readonly string[] Folders = { "Audio/Sonniss/", "Audio/CC0/", "Audio/Drop/" };
         private const int Voices = 12;
 
         private static readonly Dictionary<string, AudioClip[]> cache = new Dictionary<string, AudioClip[]>();
@@ -77,6 +77,9 @@ namespace Railbound.Audio
 
         /// <summary>A sound heard by this player only (announcer, warnings).</summary>
         public static bool Play2D(string name, float volume = 1f) => Note(name, Start(Clip(name), Vector3.zero, volume, 0f, 1f));
+
+        /// <summary>A clip loaded elsewhere, heard by this player only.</summary>
+        public static bool PlayClip2D(AudioClip clip, float volume = 1f) => Note(clip != null ? clip.name : "?", Start(clip, Vector3.zero, volume, 0f, 1f));
 
         /// <summary>A sound in the world, silent beyond <paramref name="range"/> metres.</summary>
         public static bool PlayAt(string name, Vector3 position, float volume, float range)

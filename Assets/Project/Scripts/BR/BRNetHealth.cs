@@ -317,6 +317,7 @@ namespace Railbound.BR
         private void ReportDamageServerRpc(float damage, ulong attackerId, Unity.Collections.FixedString32Bytes weapon, bool head, ServerRpcParams rpcParams = default)
         {
             if (health == null || health.IsDead) return;
+            if (Railbound.Drop.DropRider.IsAboard(gameObject)) return;   // nobody in the plane can be hurt
 
             // the kill is credited to the shooter, but only to a character that the reporting client really owns
             GameObject attacker = null;

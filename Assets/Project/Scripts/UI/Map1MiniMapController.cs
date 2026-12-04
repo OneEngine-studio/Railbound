@@ -146,9 +146,55 @@ namespace Railbound.UI
             _markers.Remove(id);
         }
 
+        // ---- the drop plane's route: a line across both maps (just above the map image, under every marker) ----
+        private Image _routeMini, _routeFull;
+        private Vector3 _routeA, _routeB;
+        private bool _routeShown;
+
+        /// <summary>Test aid: the drop route is drawn.</summary>
+        public bool RouteShown => _routeShown;
+
+        public void SetRoute(Vector3 a, Vector3 b, Color color)
+        {
+            if (_mini == null || _full == null) return;
+            if (_routeMini == null)
+            {
+                _routeMini = NewImage("Route", _mini.world, null, color);
+                _routeFull = NewImage("Route", _full.world, null, color);
+                _routeMini.transform.SetSiblingIndex(1);   // after the map image
+                _routeFull.transform.SetSiblingIndex(1);
+            }
+            color.a = 0.85f;
+            _routeMini.color = _routeFull.color = color;
+            _routeA = a; _routeB = b;
+            if (!_routeShown) { _routeMini.gameObject.SetActive(true); _routeFull.gameObject.SetActive(true); _routeShown = true; }
+        }
+
+        public void ClearRoute()
+        {
+            _routeShown = false;
+            if (_routeMini != null) _routeMini.gameObject.SetActive(false);
+            if (_routeFull != null) _routeFull.gameObject.SetActive(false);
+        }
+
+        private void PlaceRoute(Image img, float ppm, float width, float keep)
+        {
+            Vector2 p = ToMap(_routeA, ppm), q = ToMap(_routeB, ppm), d = q - p;
+            var rt = img.rectTransform;
+            rt.anchoredPosition = (p + q) * 0.5f;
+            rt.sizeDelta = new Vector2(d.magnitude, width);
+            rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+            rt.localScale = new Vector3(1f, keep, 1f);
+        }
+
         private void UpdateMarkers()
         {
             float keep = 1f / Mathf.Max(1f, _zoom);
+            if (_routeShown && _routeMini != null && _routeFull != null)
+            {
+                PlaceRoute(_routeMini, _mini.ppm, 3f, 1f);
+                PlaceRoute(_routeFull, _full.ppm, 4f, keep);
+            }
             foreach (var m in _markers.Values)
             {
                 m.Mini.rectTransform.anchoredPosition = ToMap(m.At, _mini.ppm);
