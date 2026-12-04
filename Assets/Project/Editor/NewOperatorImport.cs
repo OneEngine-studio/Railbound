@@ -27,8 +27,8 @@ namespace Railbound.Editor
         public static readonly (string id, int body, int details, int head)[] VectorLooks =
         {
             ("vector", 1, 1, 1),
-            ("vector_ash", 2, 2, 2),
-            ("vector_crimson", 3, 3, 3),
+            ("vector_shadow", 2, 2, 2),
+            ("vector_arctic", 3, 3, 3),
         };
 
         /// <summary>The one outfit of Sci-Fi 08 that is worn (the file also holds a second head, two hats and four bags).</summary>
