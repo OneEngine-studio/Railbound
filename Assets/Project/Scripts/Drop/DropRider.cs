@@ -74,6 +74,13 @@ namespace Railbound.Drop
             return r != null && r.Phase == DropPhase.Aboard;
         }
 
+        /// <summary>The character is in the plane or in the air on its way down (ground guards and the like leave it alone).</summary>
+        public static bool IsDropping(GameObject go)
+        {
+            var r = go != null ? go.GetComponent<DropRider>() : null;
+            return r != null && r.Dropping;
+        }
+
         public bool InAir => Phase == DropPhase.Freefall || Phase == DropPhase.Parachute;
         public bool Dropping => Phase == DropPhase.Aboard || InAir;
 

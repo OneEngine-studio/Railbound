@@ -302,7 +302,7 @@ namespace Railbound.BR
             if (Time.time < nextGroundCheck) return;
             nextGroundCheck = Time.time + 1f;
             var health = GetComponent<JUHealth>();
-            if (dormant || retired.Value || (health != null && health.IsDead) || (controller != null && controller.IsDriving)) { airborneSince = -1f; return; }
+            if (dormant || retired.Value || (health != null && health.IsDead) || (controller != null && controller.IsDriving) || Railbound.Drop.DropRider.IsDropping(gameObject)) { airborneSince = -1f; return; }
 
             Vector3 p = transform.position;
             bool hasGround = FindGround(p, out RaycastHit ground);

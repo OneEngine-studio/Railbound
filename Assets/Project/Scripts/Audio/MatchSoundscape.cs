@@ -67,7 +67,13 @@ namespace Railbound.Audio
                 float outside = new Vector2(d.x, d.z).magnitude - zone.CurrentRadius;
                 humTarget = outside > 0f ? OutsideVolume : HumVolume * Mathf.Clamp01(1f + outside / HumReach);
             }
-            Fade(ambience, live ? AmbienceVolume : 0f);
+            // the ground's ambience is far below while the local player is in the plane or falling to it
+            var rider = Railbound.Drop.DropRider.Local;
+            var dropPhase = rider != null ? rider.Phase : Railbound.Drop.DropPhase.None;
+            float height = dropPhase == Railbound.Drop.DropPhase.Aboard ? 0.15f
+                         : dropPhase == Railbound.Drop.DropPhase.Freefall ? 0.3f
+                         : dropPhase == Railbound.Drop.DropPhase.Parachute ? 0.7f : 1f;
+            Fade(ambience, live ? AmbienceVolume * height : 0f);
             Fade(hum, humTarget);
             AmbienceNow = ambience.volume;
             HumNow = hum.volume;

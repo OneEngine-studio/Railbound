@@ -367,7 +367,7 @@ public class JUNetworkPlayer : NetworkBehaviour
         if (Time.unscaledTime < nextGroundCheck || rb == null) return;
         nextGroundCheck = Time.unscaledTime + 0.5f;
         var terrain = Terrain.activeTerrain;
-        if (terrain == null || (health != null && health.IsDead)) { airborneSince = -1f; return; }
+        if (terrain == null || (health != null && health.IsDead) || Railbound.Drop.DropRider.IsDropping(gameObject)) { airborneSince = -1f; return; }
 
         Vector3 p = transform.position;
         float ground = terrain.SampleHeight(p) + terrain.transform.position.y;

@@ -233,10 +233,11 @@ namespace Railbound.Drop
             Line($"bots: {landed} landed, {still} still in the air, {none} never boarded, {outside} outside the map ({t:F0} s after the local landing)");
             Check(still == 0 && landed > 0, "every bot landed");
             Check(outside == 0, "no bot outside the map");
-            Check(director.Plane == null, "the plane was removed after it flew off");
             t = 0f;
             while (t < 30f && !BRMatchCoordinator.Instance.ZoneMayRun) { t += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
             Check(BRMatchCoordinator.Instance.ZoneMayRun, "the storm may start after the drop");
+            while (route.Elapsed(DropDirector.Now) < route.Remove + 1f) yield return new WaitForSecondsRealtime(0.5f);
+            Check(director.Plane == null, $"the plane was removed after it flew off ({route.Remove:F0} s)");
             Shot("6_after");
 
             if (mode == "leave")
