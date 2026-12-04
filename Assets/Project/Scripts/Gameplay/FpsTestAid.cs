@@ -1,0 +1,288 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using JUTPS;
+using JUTPS.CameraSystems;
+using JUTPS.InventorySystem;
+using JUTPS.ItemSystem;
+using JUTPS.WeaponSystem;
+using UnityEngine;
+
+namespace Railbound.Gameplay
+{
+    /// <summary>
+    /// Test aid, only with <c>-fpstest DIR [act|watch]</c> on a client in a match. It starts once the local player has landed from the drop.
+    ///  act (default):
+    ///   * loot: every item lying in the world is on the ground (none hanging in the air), grenades included;
+    ///   * sights: with every weapon that has sights, looking down them hides the own head (the camera was inside it), and lowering
+    ///     them shows it again;
+    ///   * dual pistols: the P226 Dual picked up from the ground the way a player does gives both hands a pistol, and the left one stays;
+    ///     then the player holds them up (fire mode) for a while, for a second client to look at.
+    ///  watch: for a minute, every copy of another machine's character (players and bots) seen holding the P226 Dual must have the left
+    ///   pistol in the left hand too.
+    /// Results and screenshots go to DIR (fpstest.txt), and "[FpsTest] DONE" is logged.
+    /// </summary>
+    [DefaultExecutionOrder(32000)]
+    public class FpsTestAid : MonoBehaviour
+    {
+        private string dir, mode;
+        private float t0;
+        private int fails, passes;
+        private readonly StringBuilder report = new StringBuilder();
+        private JUCharacterController pc;
+        private TPSCameraController tps;
+        private bool driving, aimDown;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            string[] a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++)
+            {
+                if (a[i] != "-fpstest" || Application.isBatchMode || FindFirstObjectByType<FpsTestAid>() != null) continue;
+                var go = new GameObject("[Test] First Person");
+                DontDestroyOnLoad(go);
+                var t = go.AddComponent<FpsTestAid>();
+                t.dir = a[i + 1];
+                t.mode = i + 2 < a.Length && !a[i + 2].StartsWith("-") ? a[i + 2].ToLowerInvariant() : "act";
+                return;
+            }
+        }
+
+        private void Line(string s)
+        {
+            string l = $"[{Time.realtimeSinceStartup - t0,6:F1}] {s}";
+            report.AppendLine(l);
+            Debug.Log("[FpsTest] " + l);
+        }
+
+        private void Check(bool ok, string what) { if (ok) passes++; else fails++; Line((ok ? "PASS " : "FAIL ") + what); }
+
+        private void Shot(string name) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png")); Line("screenshot " + name); }
+
+        private void Done()
+        {
+            driving = false;
+            if (pc != null) pc.UseDefaultControllerInput = true;
+            Line(fails == 0 ? "RESULT: ALL PASS" : $"RESULT: {fails} FAIL, {passes} pass");
+            try { File.WriteAllText(Path.Combine(dir, "fpstest.txt"), report.ToString()); } catch (System.Exception e) { Debug.LogWarning("[FpsTest] " + e.Message); }
+            Debug.Log("[FpsTest] DONE");
+        }
+
+        private IEnumerator Start()
+        {
+            t0 = Time.realtimeSinceStartup;
+            Directory.CreateDirectory(dir);
+            Line("first person test, mode " + mode);
+            // after the drop: the local player stands on the ground
+            float t = 0f;
+            while (t < 400f)
+            {
+                pc = LocalPlayer.Controller;
+                var coord = Railbound.BR.BRMatchCoordinator.Instance;
+                var rider = Railbound.Drop.DropRider.Local;
+                if (pc != null && coord != null && coord.IsMatchLive && rider != null && rider.Phase == Railbound.Drop.DropPhase.Landed && pc.IsGrounded) break;
+                t += 0.5f; yield return new WaitForSecondsRealtime(0.5f);
+            }
+            if (pc == null || t >= 400f) { Line("never landed in a match"); fails++; Done(); yield break; }
+            yield return new WaitForSecondsRealtime(2f);   // the camera is back in third person
+            tps = FindFirstObjectByType<TPSCameraController>();
+            if (mode == "watch") yield return Watch();
+            else
+            {
+                LootOnGround();
+                yield return Sights();
+                yield return Dual();
+            }
+            Done();
+        }
+
+        // ------------------------------------------------------------------ loot
+        private void LootOnGround()
+        {
+            int items = 0, grenades = 0, floating = 0;
+            var worst = new List<string>();
+            foreach (var it in FindObjectsByType<JUItem>(FindObjectsSortMode.None))
+            {
+                if (it == null || !it.gameObject.activeInHierarchy || it.GetComponentInParent<JUInventory>() != null) continue;
+                var rends = it.GetComponentsInChildren<Renderer>();
+                if (rends.Length == 0) continue;
+                Bounds b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds);
+                items++;
+                if (it is ThrowableItem) grenades++;
+                float gap = GapBelow(it.transform, b);
+                if (gap > 0.35f) { floating++; worst.Add($"{it.ItemName} at {it.transform.position:F1} {gap:F1} m up"); }
+            }
+            Line($"loot lying in the world: {items} ({grenades} grenades)");
+            foreach (var w in worst) Line("  in the air: " + w);
+            Check(grenades > 0, "the map's grenades are out on the map");
+            Check(floating == 0, $"no loot hangs in the air ({floating} of {items})");
+        }
+
+        private static float GapBelow(Transform item, Bounds b)
+        {
+            float best = float.MaxValue;
+            Vector3 from = new Vector3(b.center.x, b.max.y + 0.2f, b.center.z);
+            foreach (var h in Physics.RaycastAll(from, Vector3.down, 80f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider == null || h.collider.transform.IsChildOf(item)) continue;
+                if (h.collider.GetComponentInParent<JUItem>() != null || h.collider.GetComponentInParent<JUHealth>() != null) continue;
+                if (h.collider.attachedRigidbody != null && !h.collider.attachedRigidbody.isKinematic) continue;
+                best = Mathf.Min(best, h.point.y);
+            }
+            return best == float.MaxValue ? 99f : b.min.y - best;
+        }
+
+        // ------------------------------------------------------------------ sights
+        private IEnumerator Sights()
+        {
+            var inv = pc.Inventory;
+            if (inv == null || tps == null) { Check(false, "an inventory and a third-person camera"); yield break; }
+            var tried = new HashSet<string>();
+            pc.UseDefaultControllerInput = false;
+            driving = true;
+            foreach (var item in inv.HoldableItensRightHand)
+            {
+                if (!(item is Weapon w) || w.AimMode == Weapon.WeaponAimMode.None || w.ForceDualWielding || !tried.Add(w.ItemName)) continue;
+                w.Unlocked = true; if (w.ItemQuantity <= 0) w.ItemQuantity = 1;
+                for (int i = 0; i < 12 && pc.WeaponInUseRightHand != w; i++) { pc.SwitchToItem(w.ItemSwitchID); yield return new WaitForSecondsRealtime(0.4f); }
+                aimDown = true;
+                float t = 0f;
+                while (t < 3f && !tps.ScopeActive) { t += Time.unscaledDeltaTime; yield return null; }
+                yield return new WaitForSecondsRealtime(0.8f);
+                Line($"{w.ItemName} ({w.AimMode}): in the sights {tps.ScopeActive}, camera {FirstPersonHead.CameraDistance:F2} m from the head, head hidden {FirstPersonHead.Hidden}");
+                Check(tps.ScopeActive && FirstPersonHead.Hidden, $"{w.ItemName}: the own head is hidden in the sights");
+                Shot("sights_" + w.ItemName.Replace(' ', '_'));
+                aimDown = false;
+                yield return new WaitForSecondsRealtime(1.2f);
+                Check(!FirstPersonHead.Hidden, $"{w.ItemName}: the head is back with the sights down ({FirstPersonHead.CameraDistance:F2} m)");
+                if (tried.Count >= 4) break;
+            }
+            Check(tried.Count > 0, $"weapons with sights tried: {tried.Count}");
+            driving = false;
+            pc.UseDefaultControllerInput = true;
+        }
+
+        // ------------------------------------------------------------------ dual pistols, picked up like a player does
+        private IEnumerator Dual()
+        {
+            var inv = pc.Inventory;
+            JUHoldableItem right = null;
+            foreach (var it in inv.HoldableItensRightHand) if (it != null && it.ItemName == "P226 Dual") { right = it; break; }
+            if (right == null || right.DualItemToWielding == null) { Check(false, "the character has the P226 Dual and its left-hand partner"); yield break; }
+            var left = right.DualItemToWielding;
+            // as if never carried (the lobby loadout can unlock it), so the pickup itself must unlock both hands
+            if (pc.HoldableItemInUseRightHand == right) pc.SwitchToItem(-1);
+            right.Unlocked = false; right.ItemQuantity = 0; left.Unlocked = false; left.ItemQuantity = 0;
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Weapon loot = null; float best = float.MaxValue;
+            foreach (var w in FindObjectsByType<Weapon>(FindObjectsSortMode.None))
+            {
+                if (w == null || w.ItemName != "P226 Dual" || !w.gameObject.activeInHierarchy || w.GetComponentInParent<JUInventory>() != null) continue;
+                float d = Vector3.Distance(w.transform.position, pc.transform.position);
+                if (d < best) { best = d; loot = w; }
+            }
+            Check(loot != null, $"a P226 Dual lies on the map ({(loot != null ? best.ToString("F0") + " m away" : "none")})");
+            if (loot == null) yield break;
+            Vector3 spot = loot.transform.position - pc.transform.TransformVector(inv.CheckerOffset);
+            spot.y = loot.transform.position.y + 0.05f;
+            var nt = pc.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+            if (nt != null && nt.IsSpawned && nt.CanCommitToTransform) nt.Teleport(spot, pc.transform.rotation, pc.transform.localScale); else pc.transform.position = spot;
+            var rb = pc.GetComponent<Rigidbody>(); if (rb != null) { rb.position = spot; rb.velocity = Vector3.zero; }
+            float t = 0f;
+            while (t < 3f && (inv.ItemToPickUp == null || inv.ItemToPickUp.ItemName != "P226 Dual")) { t += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
+            Check(inv.ItemToPickUp != null && inv.ItemToPickUp.ItemName == "P226 Dual", "the P226 Dual is offered for pickup");
+            if (inv.ItemToPickUp == null) yield break;
+            JUInventory.PickUpNearbyItem(inv);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Check(right.Unlocked && left.Unlocked && left.ItemQuantity > 0, $"picking it up unlocks both hands (right {right.Unlocked}, left {left.Unlocked} x{left.ItemQuantity})");
+            for (int i = 0; i < 12 && pc.HoldableItemInUseRightHand != right; i++) { pc.SwitchToItem(right.ItemSwitchID); yield return new WaitForSecondsRealtime(0.4f); }
+            yield return new WaitForSecondsRealtime(2f);   // the inventory drops a locked item at once: it must still be there
+            Check(pc.HoldableItemInUseLeftHand == left && left.gameObject.activeInHierarchy, $"a pistol in each hand after 2 s (left: {(pc.HoldableItemInUseLeftHand != null ? pc.HoldableItemInUseLeftHand.name : "empty")})");
+
+            // weapons up, and a look from the side
+            pc.UseDefaultControllerInput = false;
+            driving = true; aimDown = false;
+            yield return new WaitForSecondsRealtime(1.5f);
+            var anim = pc.anim;
+            var lh = anim != null ? anim.GetBoneTransform(HumanBodyBones.LeftHand) : null;
+            var rh = anim != null ? anim.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            float leftGap = lh != null ? Vector3.Distance(lh.position, left.transform.position) : -1f;
+            float rightGap = rh != null ? Vector3.Distance(rh.position, right.transform.position) : -1f;
+            float handsApart = lh != null && rh != null ? Vector3.Distance(lh.position, rh.position) : -1f;
+            Line($"dual up: left IK {pc.LeftHandWeightIK:F2}, right IK {pc.RightHandWeightIK:F2}; hand to its pistol left {leftGap:F2} m right {rightGap:F2} m; hands {handsApart:F2} m apart");
+            Check(leftGap >= 0f && leftGap < 0.25f && rightGap < 0.25f, "each hand holds its own pistol");
+            Check(handsApart > 0.15f, "the left hand is not on the right pistol");
+            Shot("dual_tps");
+            yield return SideShot("dual_side", pc.transform);
+            // hold them up for a while, for a second client to look at
+            float hold = 0f;
+            while (hold < 30f && pc != null && !pc.IsDead) { hold += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
+            driving = false;
+            pc.UseDefaultControllerInput = true;
+        }
+
+        private IEnumerator SideShot(string name, Transform target)
+        {
+            if (tps == null || tps.mCamera == null || target == null) yield break;
+            var cam = tps.mCamera.transform;
+            bool was = tps.enabled;
+            tps.enabled = false;
+            Vector3 chest = target.position + Vector3.up * 1.35f;
+            cam.position = chest + target.forward * 1.6f - target.right * 1.1f + Vector3.up * 0.2f;
+            cam.LookAt(chest);
+            yield return null; yield return null;
+            cam.position = chest + target.forward * 1.6f - target.right * 1.1f + Vector3.up * 0.2f;
+            cam.LookAt(chest);
+            Shot(name);
+            yield return null; yield return null;
+            tps.enabled = was;
+        }
+
+        private void Update()
+        {
+            if (!driving || pc == null) return;
+            pc.IsAiming = aimDown;
+            pc.FiringMode = true;
+            pc.FiringModeIK = true;
+            pc.CurrentTimeToDisableFireMode = 0f;
+            pc.SetMoveInput(0f, 0f);
+            if (tps != null && tps.mCamera != null) pc.LookAtPosition = tps.mCamera.transform.position + tps.mCamera.transform.forward * 50f;
+        }
+
+        // ------------------------------------------------------------------ the copies of other machines' characters
+        private IEnumerator Watch()
+        {
+            var seen = new Dictionary<JUCharacterController, int>();
+            var good = new Dictionary<JUCharacterController, int>();
+            JUCharacterController shotOf = null;
+            float t = 0f;
+            while (t < 70f)
+            {
+                foreach (var c in FindObjectsByType<JUCharacterController>(FindObjectsSortMode.None))
+                {
+                    if (c == null || !c.IsRemotePuppet || c.IsDead || c.Inventory == null) continue;
+                    var r = c.Inventory.HoldableItemInUseInRightHand;
+                    if (r == null || r.ItemName != "P226 Dual") continue;
+                    var l = c.Inventory.HoldableItemInUseInLeftHand;
+                    seen[c] = (seen.TryGetValue(c, out int n) ? n : 0) + 1;
+                    if (l != null && l == r.DualItemToWielding && l.gameObject.activeInHierarchy) good[c] = (good.TryGetValue(c, out int g) ? g : 0) + 1;
+                    if (shotOf == null && t > 3f) shotOf = c;
+                }
+                if (shotOf != null && t > 6f) { yield return SideShot("remote_dual", shotOf.transform); shotOf = null; t += 1f; }
+                t += 0.5f; yield return new WaitForSecondsRealtime(0.5f);
+            }
+            int holders = seen.Count, ok = 0;
+            foreach (var kv in seen)
+            {
+                int g = good.TryGetValue(kv.Key, out int x) ? x : 0;
+                Line($"{kv.Key.name}: held the P226 Dual in {kv.Value} looks, the left pistol too in {g}");
+                if (g >= kv.Value - 1) ok++;   // one look may fall between the switch and the left hand's item
+            }
+            Check(holders > 0, $"another character held the P226 Dual ({holders})");
+            Check(ok == holders, $"each of them had the left pistol in the left hand ({ok} of {holders})");
+        }
+    }
+}

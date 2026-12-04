@@ -83,7 +83,8 @@ namespace Railbound.Drop
             if (rider == null) return "no rider";
             var cam = Camera.main;
             return $"phase {rider.Phase}, pos {rider.transform.position:F0}, body {rider.transform.eulerAngles:F0}, height {rider.HeightAboveGround:F0} m, v {rider.Velocity:F1} ({rider.Velocity.magnitude:F1} m/s), " +
-                   $"camera {(DropCamera.Active ? "drop" : "tps")} at {(cam != null ? Vector3.Distance(cam.transform.position, rider.transform.position) : -1f):F1} m, banner '{DropHud.BannerShown}'";
+                   $"camera {(DropCamera.FirstPerson ? "first person" : DropCamera.Active ? "drop" : DropCamera.Landing ? "pulling out" : "tps")} at {(cam != null ? Vector3.Distance(cam.transform.position, rider.transform.position) : -1f):F1} m " +
+                   $"({Railbound.Gameplay.FirstPersonHead.CameraDistance:F2} m from the head, head {(Railbound.Gameplay.FirstPersonHead.Hidden ? "hidden" : "shown")}), fov {(cam != null ? cam.fieldOfView : 0f):F0}, banner '{DropHud.BannerShown}'";
         }
 
         private IEnumerator Start()
@@ -181,8 +182,12 @@ namespace Railbound.Drop
             if (mode == "dive") DropRider.TestMove = new Vector2(0f, 1f);
             yield return new WaitForSecondsRealtime(0.4f);
             Line("leaving the plane: " + State(rider));
+            Shot("2c_swoop");
             yield return new WaitForSecondsRealtime(1.6f);
             Line("freefall: " + State(rider));
+            Check(DropCamera.FirstPerson, "first person in freefall");
+            Check(Railbound.Gameplay.FirstPersonHead.CameraDistance >= 0f && Railbound.Gameplay.FirstPersonHead.CameraDistance < 0.3f, $"the camera is in the eyes ({Railbound.Gameplay.FirstPersonHead.CameraDistance:F2} m from the head)");
+            Check(Railbound.Gameplay.FirstPersonHead.Hidden, "the own head is hidden in first person");
             Check(DropHud.AltitudeShown, "the altitude bar shows");
             Check(DropHud.DeployPromptShown, "DEPLOY prompt shows");
             Check(health == null || health.Health >= hpBefore - 0.01f, "no damage from the jump");
@@ -205,6 +210,7 @@ namespace Railbound.Drop
             // ---- parachute
             yield return new WaitForSecondsRealtime(1.2f);
             Line("canopy: " + State(rider));
+            Check(DropCamera.FirstPerson && Railbound.Gameplay.FirstPersonHead.Hidden, "first person under the canopy, head hidden");
             Check(DropHud.SteerPromptShown, "STEER prompt shows");
             Check(-rider.Velocity.y < DropTuning.ChuteFallForward + 2f, $"the canopy slows the fall ({-rider.Velocity.y:F1} m/s)");
             Shot("4_canopy");
@@ -216,13 +222,23 @@ namespace Railbound.Drop
             // ---- landed
             Check(rider.Phase == DropPhase.Landed, "landed: " + rider.Phase);
             Line($"landed {rider.LandedAt - rider.JumpedAt:F1} s after the jump at {rider.transform.position:F0}: " + rider.LastNote);
-            yield return new WaitForSecondsRealtime(1.5f);
+            yield return new WaitForSecondsRealtime(0.45f);
+            Line("touchdown: " + State(rider));
+            Check(DropCamera.Landing && !DropCamera.Active, "the camera pulls back into third person");
+            Shot("4b_touchdown");
+            yield return new WaitForSecondsRealtime(1.4f);
             Line("on the ground: " + State(rider));
             Vector3 p = rider.transform.position;
             float fromCentre = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(route.MapCenter.x, route.MapCenter.z));
             Check(fromCentre <= route.MapRadius + 5f, $"landed inside the map ({fromCentre:F0} m from the centre, radius {route.MapRadius:F0})");
             Check(health == null || (health.Health >= hpBefore - 0.01f && !health.IsDead), $"alive and unhurt ({(health != null ? health.Health : 0f):F0} / {hpBefore:F0})");
-            Check(!DropCamera.Active, "JU's camera is back");
+            Check(!DropCamera.Active && !DropCamera.Landing, "JU's camera is back");
+            Check(!Railbound.Gameplay.FirstPersonHead.Hidden && Railbound.Gameplay.FirstPersonHead.CameraDistance > 1.2f, $"third person again, head shown ({Railbound.Gameplay.FirstPersonHead.CameraDistance:F1} m from the head)");
+            if (cc != null && Camera.main != null)
+            {
+                float yawOff = Mathf.Abs(Mathf.DeltaAngle(Camera.main.transform.eulerAngles.y, FindFirstObjectByType<TPSCameraController>() is TPSCameraController tc ? tc.rotytarget : Camera.main.transform.eulerAngles.y));
+                Check(yawOff < 5f, $"the third-person camera faces where the player looked ({yawOff:F1} deg off)");
+            }
             var tps = FindFirstObjectByType<TPSCameraController>();
             Check(tps != null && tps.enabled, "the third-person camera is on");
             var rb = rider.GetComponent<Rigidbody>();
