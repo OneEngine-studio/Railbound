@@ -144,10 +144,10 @@ namespace Railbound.UI
                 float posterY = cardH * 0.5f - 3f - posterH * 0.5f;
                 var band = Img("Band", card, new Color(1f, 1f, 1f, 0.18f)); band.sprite = gradient;
                 Place(band.rectTransform, new Vector2(0f, posterY), new Vector2(cardW - 6f, posterH));
-                LabelC(card, Initials(op.displayName), rows == 1 ? 110 : 52, true, Faint, new Vector2(0f, posterY), new Vector2(cardW - 20f, posterH));   // shows until the portrait lands
-                // the operator's portrait, rendered from its own model in its own look (no painted art)
+                // the operator's portrait, taken from its own model in its own look (no painted art); initials only without one
                 var portrait = OperatorPortraits.Get(i, Mathf.RoundToInt((cardW - 6f) * 2f), Mathf.RoundToInt(posterH * 2f));
-                if (portrait != null)
+                if (portrait == null) LabelC(card, Initials(op.displayName), rows == 1 ? 110 : 52, true, Color.white, new Vector2(0f, posterY), new Vector2(cardW - 20f, posterH));
+                else
                 {
                     var pr = NewRect("Portrait", card, new Vector2(0.5f, 0.5f), new Vector2(cardW - 6f, posterH), new Vector2(0f, posterY));
                     var raw = pr.gameObject.AddComponent<RawImage>(); raw.texture = portrait; raw.raycastTarget = false;

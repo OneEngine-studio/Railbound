@@ -119,7 +119,8 @@ namespace Railbound.UI
         // head and shoulders, from in front of the model: framed on the head bone when there is one, on the body's bounds otherwise
         private static void Frame(GameObject model, float aspect, out Vector3 pos, out Quaternion rot, out string how)
         {
-            float span = aspect >= 2.2f ? 0.55f : 0.95f;   // metres of the body the portrait shows, top to bottom
+            bool wide = aspect >= 2.2f;
+            float span = wide ? 0.62f : 0.95f;   // metres of the body the portrait shows, top to bottom
             Vector3 focus;
             var anim = model.GetComponentInChildren<Animator>();
             var head = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
@@ -130,7 +131,9 @@ namespace Railbound.UI
             }
             if (head != null && (!any || Mathf.Abs(head.position.y - (b.max.y - 0.15f)) < 0.6f))
             {
-                focus = new Vector3(head.position.x, head.position.y + 0.16f - span * 0.5f, head.position.z);
+                // the head bone sits at the base of the skull: a wide card centres on the face, a tall one shows the shoulders too
+                float topOfHead = head.position.y + 0.24f;
+                focus = new Vector3(head.position.x, wide ? head.position.y + 0.05f : topOfHead + 0.05f - span * 0.5f, head.position.z);
                 how = $"head bone at {head.position:F2}";
             }
             else if (any)
