@@ -67,6 +67,26 @@ namespace Railbound.Feel
             }
         }
 
+        private void OnEnable() => JUTPS.WeaponSystem.Weapon.OnAnyShot += OnShot;
+        private void OnDisable() => JUTPS.WeaponSystem.Weapon.OnAnyShot -= OnShot;
+
+        private static void OnShot(JUTPS.WeaponSystem.Weapon weapon)
+        {
+            var me = JUGameManager.PlayerController;
+            if (me != null && weapon != null && weapon.transform.IsChildOf(me.transform)) CameraFeel.Kick(KickFor(weapon.ItemName));
+        }
+
+        private static float KickFor(string weapon)
+        {
+            switch (weapon)
+            {
+                case "M82": return 1.6f;
+                case "Benelli M4": return 1.2f;
+                case "UMP": return 0.3f;
+                default: return 0.55f;   // pistols and anything new
+            }
+        }
+
         private void LateUpdate()
         {
             if (Time.unscaledTime >= nextScan) { nextScan = Time.unscaledTime + 1f; Scan(); }
@@ -111,6 +131,7 @@ namespace Railbound.Feel
                         float hard = Mathf.InverseLerp(MinLandSpeed, HardLandSpeed, t.fallSpeed);
                         Play(landClip, p, Mathf.Lerp(0.4f, 1f, hard), local);
                         if (local) CameraFeel.Land(Mathf.Lerp(0.35f, 1f, hard));
+                        GroundFx.Landing(p, hard);
                         Landings++;
                     }
                     t.airTime = 0f; t.fallSpeed = 0f;
@@ -142,6 +163,49 @@ namespace Railbound.Feel
             s.Play();
         }
 
+        private const float VoiceRange = 35f;
+
+        // the characters' grass and stone sets get the recorded steps (the stock ones stay where there is none)
+        private static void UseFootsteps(JUCharacterController c)
+        {
+            foreach (var steps in c.GetComponentsInChildren<JUTPS.FX.JUFootstep>(true))
+            {
+                if (steps.FootstepAudioClips == null) continue;
+                foreach (var set in steps.FootstepAudioClips)
+                {
+                    var clips = set.SurfaceTag == "Grass" ? GameSfx.Clips("step_grass") : set.SurfaceTag == "Stone" ? GameSfx.Clips("step_stone") : null;
+                    if (clips != null && clips.Length > 0) set.AudioClips = new List<AudioClip>(clips);
+                }
+            }
+        }
+
+        private static readonly HashSet<JUCharacterController> voiced = new HashSet<JUCharacterController>();
+
+        /// <summary>Test aid: the character's hurt and death voices are hooked.</summary>
+        public static bool HasVoice(GameObject go) => go != null && voiced.Contains(go.GetComponent<JUCharacterController>());
+
+        private void HookVoice(JUCharacterController c)
+        {
+            voiced.Add(c);
+            var health = c.GetComponent<JUHealth>();
+            if (health == null) return;
+            float quietUntil = 0f;
+            health.OnTakeDamage += (damage, at) =>
+            {
+                if (health == null || health.IsDead || damage < 4f || Time.time < quietUntil) return;
+                quietUntil = Time.time + 0.6f;
+                Voice(c, "hurt", 0.75f);
+            };
+            health.OnDeath.AddListener(() => Voice(c, "death", 0.9f));
+        }
+
+        private static void Voice(JUCharacterController c, string sound, float volume)
+        {
+            if (c == null) return;
+            if (c == JUGameManager.PlayerController) { GameSfx.Play2D(sound, volume * 0.8f); return; }
+            GameSfx.PlayAt(sound, c.transform.position + Vector3.up * 1.6f, volume, VoiceRange);
+        }
+
         private void Scan()
         {
             tracks.RemoveAll(t => t.character == null);
@@ -149,6 +213,14 @@ namespace Railbound.Feel
             {
                 if (tracks.Exists(t => t.character == c)) continue;
                 var source = c.GetComponent<AudioSource>();
+                var swinger = c;   // punches this machine starts (its own player and, offline, any character)
+                c.AnimatorTriggerSet += trigger =>
+                {
+                    if (swinger != null && trigger == swinger.AnimatorParameters.Punch)
+                        GameSfx.PlayAt("melee_swing", swinger.transform.position + Vector3.up, 0.7f, 25f);
+                };
+                UseFootsteps(c);
+                HookVoice(c);
                 tracks.Add(new Track { character = c, body = source, baseVolume = source != null ? source.volume : 1f, last = c.transform.position });
             }
         }

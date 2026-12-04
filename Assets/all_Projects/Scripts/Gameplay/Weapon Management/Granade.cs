@@ -28,6 +28,8 @@ namespace JUTPS.WeaponSystem
                 {
                     //Spawn a explosion Prefab
                     GameObject explosion = Instantiate(ExplosionPrefab, transform.position, Quaternion.identity);
+                    // Railbound: the blast is the thrower's (kill credit, armor)
+                    foreach (var blast in explosion.GetComponentsInChildren<JUTPS.PhysicsScripts.Explosion>()) blast.Instigator = Owner;
 
                     //Destroy explosion prefab at seconds
                     Destroy(explosion, TimeToDestroyExplosionPrefab);

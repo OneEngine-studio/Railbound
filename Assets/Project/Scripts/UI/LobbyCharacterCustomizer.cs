@@ -104,6 +104,21 @@ namespace Railbound.UI
             RefreshVisuals();
         }
 
+        /// <summary>Another lobby tab was chosen: close at once (no fade under the next screen) and without the closed callback,
+        /// which would send the tab bar back to PLAY.</summary>
+        public void CloseQuietly()
+        {
+            if (!IsOpen) return;
+            var callback = onClosed;
+            onClosed = null;
+            Close();
+            onClosed = callback;
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            if (hudGroup != null) { hudGroup.alpha = 1f; hudGroup.blocksRaycasts = true; hudGroup.interactable = true; }   // Update stops once inactive
+            gameObject.SetActive(false);
+        }
+
         public void Close()
         {
             if (!IsOpen) return;
@@ -311,12 +326,12 @@ namespace Railbound.UI
 
             // title block, top left
             var label = NewText("Title_Label", root, "OPERATORS", 22f, Faint, TextAlignmentOptions.TopLeft, 6f);
-            Anchor(label.rectTransform, 0f, 1f, 0f, 1f, new Vector2(0f, 1f), new Vector2(80f, -60f), new Vector2(600f, 30f));
+            Anchor(label.rectTransform, 0f, 1f, 0f, 1f, new Vector2(0f, 1f), new Vector2(80f, -96f), new Vector2(600f, 30f));   // below the shared lobby header
             titleName = NewText("Title_Name", root, "", 58f, Color.white, TextAlignmentOptions.TopLeft, 2f);
             titleName.fontStyle = FontStyles.Bold;
-            Anchor(titleName.rectTransform, 0f, 1f, 0f, 1f, new Vector2(0f, 1f), new Vector2(80f, -92f), new Vector2(900f, 72f));
+            Anchor(titleName.rectTransform, 0f, 1f, 0f, 1f, new Vector2(0f, 1f), new Vector2(80f, -126f), new Vector2(900f, 72f));
             titleRole = NewText("Title_Role", root, "", 22f, Soft, TextAlignmentOptions.TopLeft, 4f);
-            Anchor(titleRole.rectTransform, 0f, 1f, 0f, 1f, new Vector2(0f, 1f), new Vector2(82f, -162f), new Vector2(700f, 30f));
+            Anchor(titleRole.rectTransform, 0f, 1f, 0f, 1f, new Vector2(0f, 1f), new Vector2(82f, -196f), new Vector2(700f, 30f));
 
             // category menu, left
             var menu = NewRect("Menu", root, Vector2.zero);

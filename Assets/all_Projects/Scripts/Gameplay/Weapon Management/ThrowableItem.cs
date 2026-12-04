@@ -35,6 +35,7 @@ namespace JUTPS.ItemSystem
             Vector3 throwDirection = Owner.transform.rotation * directionToThrow;
             Vector3 throwedScale = transform.lossyScale;
 
+            Railbound.Audio.GameSfx.PlayAt("grenade_pin", throwPosition, 0.8f, 20f);   // Railbound
             GameObject throwedGameobject = Instantiate(gameObject, throwPosition, transform.rotation);
             throwedGameobject.transform.localScale = throwedScale;
 

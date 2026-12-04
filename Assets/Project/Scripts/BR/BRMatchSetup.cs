@@ -61,6 +61,8 @@ namespace Railbound.BR
         public int ScatteredWeapons = 24;
         public int AmmoBoxes = 30;
         public int Medkits = 12;
+        [Tooltip("Armor plates scattered with the other loot (made in code: no prefab).")]
+        public int ArmorPlates = 16;
         public float MinLootSpacing = 14f;
         [Range(0f, 1f)]
         [Tooltip("Share of weapons, ammo and medkits placed on BRLootPoints (inside buildings) instead of open terrain.")]
@@ -91,6 +93,7 @@ namespace Railbound.BR
         public int WeaponsPlaced;
         public int AmmoPlaced;
         public int MedkitsPlaced;
+        public int ArmorPlaced;
 
         private readonly List<Vector3> usedSpawnPoints = new List<Vector3>();
         private readonly List<Vector3> usedLootPoints = new List<Vector3>();
@@ -159,7 +162,7 @@ namespace Railbound.BR
             BRLootSync.EndLayout();
 
             Debug.Log($"[BRMatchSetup] seed={ActiveSeed} bots={BotsPlaced} playerSpawns={PlayerSpawnsReady} " +
-                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} " +
+                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} " +
                       $"lootPoints={LootPointsUsed}/{LootPointsAvailable}");
         }
 
@@ -359,6 +362,26 @@ namespace Railbound.BR
 
             AmmoPlaced = ScatterPrefab(AmmoBoxPrefab, AmmoBoxes);
             MedkitsPlaced = ScatterPrefab(MedkitPrefab, Medkits);
+            ArmorPlaced = ScatterArmor(ArmorPlates);   // after the rest, so the other loot keeps its ids
+        }
+
+        private int ScatterArmor(int count)
+        {
+            if (count <= 0) return 0;
+            // the plates borrow the material of another piece of loot (an HDRP material that is in the build) and tint it
+            Material look = ArmorPlatePickup.LookFrom(AmmoBoxPrefab, MedkitPrefab);
+            Railbound.BR.BRNetHealth.ResetPlates();
+            int placed = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (!TryGetLootSpot(MinLootSpacing * 0.6f, out Vector3 p)) break;
+                usedLootPoints.Add(p);
+                var plate = ArmorPlatePickup.Create(p + Vector3.up * 0.3f, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), lootRoot, look);
+                plate.LootId = BRLootSync.Register(plate.gameObject);
+                plate.Settle();
+                placed++;
+            }
+            return placed;
         }
 
         private int ScatterPrefab(GameObject prefab, int count)
@@ -513,6 +536,7 @@ namespace Railbound.BR
             if (c.GetComponentInParent<Weapon>() != null) return true;
             if (c.GetComponentInParent<AmmoBoxPickup>() != null) return true;
             if (c.GetComponentInParent<MedkitPickup>() != null) return true;
+            if (c.GetComponentInParent<ArmorPlatePickup>() != null) return true;
             return false;
         }
 

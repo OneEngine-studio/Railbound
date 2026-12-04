@@ -15,11 +15,13 @@ namespace Railbound.UI
     public abstract class LobbyMenuScreen : MonoBehaviour
     {
         // ---- palette ----
-        protected static readonly Color Dim = new Color(1f, 1f, 1f, 0.6f);
-        protected static readonly Color Faint = new Color(1f, 1f, 1f, 0.3f);
-        protected static readonly Color Panel = new Color(0.07f, 0.075f, 0.09f, 1f);
-        protected static readonly Color PanelHi = new Color(0.12f, 0.13f, 0.15f, 1f);
-        protected static readonly Color Line = new Color(1f, 1f, 1f, 0.12f);
+        // the RB UI Kit's colours (docs/aaa-ui-plan.md): cards are solid ink, the one accent is signal amber
+        protected static readonly Color Dim = Kit.RBTheme.TextDim;
+        protected static readonly Color Faint = Kit.RBTheme.TextFaint;
+        protected static readonly Color Panel = Kit.RBTheme.WithAlpha(Kit.RBTheme.InkRaised, 1f);
+        protected static readonly Color PanelHi = Kit.RBTheme.WithAlpha(Kit.RBTheme.InkHover, 1f);
+        protected static readonly Color Line = Kit.RBTheme.Line;
+        protected static readonly Color Accent = Kit.RBTheme.Signal;
 
         // ---- layout (centre origin, 1920x1080) ----
         protected const float Left = -880f, Right = 880f, ContentTop = 330f, ContentBottom = -470f;
@@ -30,6 +32,10 @@ namespace Railbound.UI
         public bool IsOpen { get; private set; }
         /// <summary>True while open and on the frame it closed, so the lobby does not also act on the same Esc press.</summary>
         public bool BusyThisFrame => IsOpen || closedFrame == Time.frameCount;
+
+        /// <summary>The lobby keeps one header (tabs, profile, coins, settings) on screen above every tab (RB UI Kit shell, phase 4):
+        /// the screens then leave out their own copy of the navigation.</summary>
+        public static bool SharedHeader;
 
         protected abstract string Title { get; }
         protected abstract string Subtitle { get; }
@@ -152,8 +158,8 @@ namespace Railbound.UI
             var glow = Img("Glow", root, new Color(1f, 1f, 1f, 0.025f)); glow.sprite = gradient;
             var gr = glow.rectTransform; gr.anchorMin = new Vector2(0f, 0.5f); gr.anchorMax = new Vector2(1f, 1f); gr.offsetMin = gr.offsetMax = Vector2.zero;
 
-            // top navigation, in the same places as the lobby's own
-            for (int i = 0; i < NavNames.Length; i++)
+            // top navigation, in the same places as the lobby's own (only when the lobby has no shared header)
+            for (int i = 0; i < NavNames.Length && !SharedHeader; i++)
             {
                 int index = i;
                 bool on = i == NavIndex;
@@ -168,9 +174,11 @@ namespace Railbound.UI
                 t.fontStyle = FontStyles.Bold; t.characterSpacing = 4f; Stretch(t.rectTransform);
                 if (!on) { var hover = tab.gameObject.AddComponent<HoverTint>(); hover.target = t; }
             }
-            var logo = Txt("Logo", root, "RAILBOUND", 30, Color.white, TextAlignmentOptions.Left);
-            logo.fontStyle = FontStyles.Bold; logo.characterSpacing = 6f; Place(logo.rectTransform, new Vector2(-724f, 503f), new Vector2(400f, 44f));
-
+            if (!SharedHeader)
+            {
+                var logo = Txt("Logo", root, "RAILBOUND", 30, Color.white, TextAlignmentOptions.Left);
+                logo.fontStyle = FontStyles.Bold; logo.characterSpacing = 6f; Place(logo.rectTransform, new Vector2(-724f, 503f), new Vector2(400f, 44f));
+            }
             var rule = Img("NavRule", root, Line); Place(rule.rectTransform, new Vector2(0, 468f), new Vector2(1920f, 2f));
 
             // title block
@@ -186,11 +194,34 @@ namespace Railbound.UI
             BuildContent(content);
             BuildToast();
 
-            var foot = Txt("Hints", root, Hints, 14, Faint, TextAlignmentOptions.Center);
-            foot.characterSpacing = 4f; Place(foot.rectTransform, new Vector2(0, -508f), new Vector2(1500f, 24f));
+            BuildHints(Hints);
             var back = MakeButton(root, "BACK   ESC", new Vector2(790f, 410f), new Vector2(200f, 44f), false, GoBack);
             back.name = "Back Button";
             back.GetComponent<UIFeedback>().silentClick = true;   // GoBack plays the back sound
+        }
+
+        // the footer: each "KEYS  ACTION" group as key caps and a label (groups are six spaces apart, keys and action two);
+        // a key that is a word ("MOUSE WHEEL", "DRAG") stays a plain dim word
+        private void BuildHints(string hints)
+        {
+            var row = Kit.RBWidgets.Rect("Hints", root);
+            Place(row, new Vector2(0, -508f), new Vector2(1600f, 30f));
+            Kit.RBWidgets.Row(row, 28f, TextAnchor.MiddleCenter);
+            foreach (var group in (hints ?? "").Split(new[] { "      " }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string g = group.Trim();
+                int cut = g.IndexOf("  ", StringComparison.Ordinal);
+                string keys = cut > 0 ? g.Substring(0, cut).Trim() : g, action = cut > 0 ? g.Substring(cut).Trim() : "";
+                var item = Kit.RBWidgets.Rect("Hint", row);
+                Kit.RBWidgets.Row(item, 6f, TextAnchor.MiddleCenter);
+                foreach (var k in keys.Split(' '))
+                {
+                    if (k.Length == 0) continue;
+                    if (k.Length <= 5 && k == k.ToUpperInvariant() && k != "OR" && k != "/" && k != "WHEEL" && k != "MOUSE" && k != "DRAG") Kit.RBWidgets.KeyCap(item, k, 24f);
+                    else Kit.RBWidgets.Label("Word", item, k, Kit.RBTheme.TextDim);   // the text sizes itself in the row
+                }
+                if (action.Length > 0) Kit.RBWidgets.Label("Action", item, action, Kit.RBTheme.Text);
+            }
         }
 
         private sealed class HoverTint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
@@ -369,21 +400,21 @@ namespace Railbound.UI
 
         protected Button MakeButton(RectTransform parent, string label, Vector2 pos, Vector2 size, bool primary, UnityEngine.Events.UnityAction onClick, float fontSize = 16f)
         {
-            var bg = Img(label + " Button", parent, primary ? Color.white : new Color(1f, 1f, 1f, 0.14f));
+            var bg = Img(label + " Button", parent, primary ? Kit.RBTheme.Signal : PanelHi);   // the main action is amber
             Place(bg.rectTransform, pos, size);
             bg.raycastTarget = true;
             var btn = bg.gameObject.AddComponent<Button>();
             btn.targetGraphic = bg;
             var c = btn.colors;
             c.normalColor = Color.white;
-            c.highlightedColor = primary ? new Color(0.82f, 0.82f, 0.82f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
-            c.pressedColor = primary ? new Color(0.6f, 0.6f, 0.6f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
+            c.highlightedColor = primary ? new Color(1.12f, 1.1f, 1.06f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
+            c.pressedColor = primary ? new Color(0.88f, 0.84f, 0.78f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
             c.disabledColor = Color.white;
             c.fadeDuration = 0.08f;
             btn.colors = c;
             btn.onClick.AddListener(onClick);
             UIFeedback.Attach(bg.gameObject, 1.03f);
-            var t = Txt("Label", bg.rectTransform, label, fontSize, primary ? Color.black : Color.white, TextAlignmentOptions.Center);
+            var t = Txt("Label", bg.rectTransform, label, fontSize, primary ? Kit.RBTheme.OnSignal : Kit.RBTheme.Text, TextAlignmentOptions.Center);
             t.fontStyle = FontStyles.Bold; t.characterSpacing = 6f; Stretch(t.rectTransform);
             return btn;
         }
@@ -406,13 +437,17 @@ namespace Railbound.UI
             }
         }
 
-        protected static void MarkTabs(List<Image> bgs, List<TextMeshProUGUI> labels, int active)
+        protected static void MarkTabs(IList<Image> bgs, IList<TextMeshProUGUI> labels, int active)
         {
             for (int i = 0; i < bgs.Count; i++)
             {
                 bool on = i == active;
-                bgs[i].color = on ? Color.white : PanelHi;
-                labels[i].color = on ? Color.black : Dim;
+                // RB UI Kit: the chosen tab is lit and underlined in amber (it was a white block)
+                bgs[i].color = on ? Kit.RBTheme.WithAlpha(Kit.RBTheme.InkHover, 1f) : PanelHi;
+                labels[i].color = on ? Kit.RBTheme.Text : Dim;
+                var edge = bgs[i].transform.Find("Accent");
+                if (edge == null && on) edge = Kit.RBWidgets.AccentEdge(bgs[i].transform, Kit.RBWidgets.Side.Bottom, Kit.RBTheme.Signal, 3f).transform;
+                if (edge != null) edge.gameObject.SetActive(on);
             }
         }
 

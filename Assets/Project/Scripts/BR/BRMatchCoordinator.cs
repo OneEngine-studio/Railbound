@@ -29,6 +29,8 @@ namespace Railbound.BR
         public int AliveAfter;
         public bool KillerIsLocal;
         public bool VictimIsLocal;
+        public string Weapon;          // a WeaponIds id, "vehicle", or "" (unknown, the storm, a fall)
+        public bool Headshot;
     }
 
     /// <summary>
@@ -611,9 +613,23 @@ namespace Railbound.BR
                 killerName = outside ? "THE STORM" : "ENVIRONMENT";
             }
 
+            // with what: the weapon the damage was reported with, else what the killer holds (a bot's own bullets on the server)
+            string weapon = "";
+            bool headshot = false;
+            if (killer != null && h != null)
+            {
+                weapon = h.LastAttackWeapon ?? "";
+                var kc = h.LastAttacker != null ? h.LastAttacker.GetComponentInParent<JUTPS.JUCharacterController>() : null;
+                if (kc != null && kc.IsDriving) weapon = "vehicle";
+                else if (weapon == "" && kc != null) weapon = Railbound.Gameplay.WeaponIds.HeldBy(kc);
+                headshot = h.LastHitWasHead && Time.time - h.LastHitTime < 1.5f;
+            }
+
             RecountAlive();
             var info = new BRKillInfo
             {
+                Weapon = weapon,
+                Headshot = headshot,
                 Killer = killerName,
                 Victim = victim.DisplayName,
                 VictimClientId = victim.ClientId,
@@ -626,7 +642,7 @@ namespace Railbound.BR
             if (NetworkActive && IsSpawned && IsServer)
             {
                 Railbound.Networking.ServerMatchSession.NoteElimination(victim.ClientId, victim.Placement, TotalCount, MatchSeconds, killer != null ? killer.ClientId : ulong.MaxValue, killer != null ? killer.Kills : 0,
-                    killer != null && h != null ? h.LastAttackWeapon : "", !squadFightsOn);
+                    killer != null && h != null && Railbound.Gameplay.WeaponIds.IsKnown(h.LastAttackWeapon) ? h.LastAttackWeapon : "", !squadFightsOn);
                 // the squad is out: its members who fell earlier finish in the squad's place
                 if (!squadFightsOn && victim.TeamId >= 0)
                     foreach (var mate in participants)
@@ -636,13 +652,13 @@ namespace Railbound.BR
                             Railbound.Networking.ServerMatchSession.NoteSquadPlacement(mate.ClientId, victim.Placement, TotalCount);
                         }
             }
-            if (NetworkActive && IsSpawned && IsServer) KillClientRpc(info.Killer, info.Victim, info.VictimClientId, info.KillerClientId, info.Placement, info.AliveAfter);
+            if (NetworkActive && IsSpawned && IsServer) KillClientRpc(info.Killer, info.Victim, info.VictimClientId, info.KillerClientId, info.Placement, info.AliveAfter, new Unity.Collections.FixedString32Bytes(info.Weapon ?? ""), info.Headshot);
             else if (!networkedClient) RaiseKill(info);
         }
 
         // ================================================================= networking
         [ClientRpc]
-        private void KillClientRpc(string killer, string victim, ulong victimClient, ulong killerClient, int placement, int aliveAfter)
+        private void KillClientRpc(string killer, string victim, ulong victimClient, ulong killerClient, int placement, int aliveAfter, Unity.Collections.FixedString32Bytes weapon, bool headshot)
         {
             // Bots are replicated now, so the server's kill list is the truth for every kill (bot or human). The kill is credited
             // here on the client too, so the local player's KILLS counter follows what the server decided.
@@ -651,7 +667,7 @@ namespace Railbound.BR
                 foreach (var p in participants)
                     if (p != null && !p.IsBot && p.ClientId == killerClient) { p.Kills++; break; }
             }
-            RaiseKill(new BRKillInfo { Killer = killer, Victim = victim, VictimClientId = victimClient, KillerClientId = killerClient, Placement = placement, AliveAfter = aliveAfter });
+            RaiseKill(new BRKillInfo { Killer = killer, Victim = victim, VictimClientId = victimClient, KillerClientId = killerClient, Placement = placement, AliveAfter = aliveAfter, Weapon = weapon.ToString(), Headshot = headshot });
         }
 
         [ClientRpc]

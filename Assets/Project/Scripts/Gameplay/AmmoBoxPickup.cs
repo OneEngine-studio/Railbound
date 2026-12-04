@@ -150,8 +150,9 @@ namespace Railbound.Gameplay
             bool granted = GrantAmmoToPlayer(pl);
             if (granted) Railbound.Audio.PickupSound.Play(pl.gameObject);
 
-            // 6. Show HUD notification
-            ShowHUDNotification($"<color=#FFD54F>+{ammoAmount} AMMO COLLECTED</color>");
+            // 6. A toast for the local player (the HUD's toast stack; it used to borrow the interact message)
+            if (granted && LocalPlayer.IsLocal(pl))
+                Railbound.UI.Hud.RBHudToasts.Show("+" + ammoAmount + " Ammo", "Added to your reserve", Railbound.UI.Kit.RBTheme.Signal);
 
             _isCollected = true;
 

@@ -19,6 +19,8 @@ namespace JUTPS.PhysicsScripts
         public bool DamageCharacters = false;
         public LayerMask CharacterLayer;
         public float Damage = 100;
+        /// <summary>Railbound: who set it off (the grenade's thrower): the hits are theirs, for kill credit and armor.</summary>
+        [System.NonSerialized] public GameObject Instigator;
         void Start()
         {
             if (ExplodeOnAwake) Explode();
@@ -50,6 +52,14 @@ namespace JUTPS.PhysicsScripts
             Invoke(nameof(doExplosionForce), 0.1f);
             //>>> Character Damaging
             if (DamageCharacters == false) return;
+            var previousAttacker = JUHealth.PendingAttacker;
+            if (Instigator != null) JUHealth.PendingAttacker = Instigator;
+            try { DamageInRadius(); }
+            finally { JUHealth.PendingAttacker = previousAttacker; }
+        }
+
+        private void DamageInRadius()
+        {
 
             Collider[] characters = Physics.OverlapSphere(transform.position, ExplosionRadious, CharacterLayer);
             foreach (Collider hittedCharacter in characters)

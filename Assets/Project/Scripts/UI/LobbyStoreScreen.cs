@@ -136,7 +136,7 @@ namespace Railbound.UI
                 int coins = PlayerProgression.Current.coins;
                 int index = i;
 
-                var frame = Img("Frame", card, equipped ? Color.white : new Color(1f, 1f, 1f, 0.14f)); Stretch(frame.rectTransform);
+                var frame = Img("Frame", card, equipped ? Accent : new Color(1f, 1f, 1f, 0.14f)); Stretch(frame.rectTransform);   // your operator: amber frame
                 var bg = Img("Bg", card, Panel);
                 bg.rectTransform.anchorMin = Vector2.zero; bg.rectTransform.anchorMax = Vector2.one; bg.rectTransform.offsetMin = new Vector2(3, 3); bg.rectTransform.offsetMax = new Vector2(-3, -3);
 
@@ -144,8 +144,16 @@ namespace Railbound.UI
                 float posterY = cardH * 0.5f - 3f - posterH * 0.5f;
                 var band = Img("Band", card, new Color(1f, 1f, 1f, 0.18f)); band.sprite = gradient;
                 Place(band.rectTransform, new Vector2(0f, posterY), new Vector2(cardW - 6f, posterH));
-                LabelC(card, Initials(op.displayName), rows == 1 ? 110 : 52, true, Color.white, new Vector2(0f, posterY), new Vector2(cardW - 20f, posterH));
-                var rule = Img("Rule", card, new Color(1f, 1f, 1f, 0.9f)); Place(rule.rectTransform, new Vector2(0f, posterY - posterH * 0.5f), new Vector2(cardW - 6f, 3f));
+                // the operator's portrait, taken from its own model in its own look (no painted art); initials only without one
+                var portrait = OperatorPortraits.Get(i, Mathf.RoundToInt((cardW - 6f) * 2f), Mathf.RoundToInt(posterH * 2f));
+                if (portrait == null) LabelC(card, Initials(op.displayName), rows == 1 ? 110 : 52, true, Color.white, new Vector2(0f, posterY), new Vector2(cardW - 20f, posterH));
+                else
+                {
+                    var pr = NewRect("Portrait", card, new Vector2(0.5f, 0.5f), new Vector2(cardW - 6f, posterH), new Vector2(0f, posterY));
+                    var raw = pr.gameObject.AddComponent<RawImage>(); raw.texture = portrait; raw.raycastTarget = false;
+                    if (!owned) raw.color = new Color(0.55f, 0.55f, 0.55f, 1f);   // a locked operator is shown dimmed
+                }
+                var rule = Img("Rule", card, equipped ? Accent : new Color(1f, 1f, 1f, 0.5f)); Place(rule.rectTransform, new Vector2(0f, posterY - posterH * 0.5f), new Vector2(cardW - 6f, 3f));
 
                 float y = posterY - posterH * 0.5f - 44f;
                 var nm = LabelC(card, (op.displayName ?? "OPERATOR").ToUpperInvariant(), 26, true, Color.white, new Vector2(0f, y), new Vector2(cardW - 30f, 40f)); nm.characterSpacing = 6f;

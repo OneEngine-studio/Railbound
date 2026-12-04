@@ -85,7 +85,8 @@ namespace JUTPS.UI
             }
 
             // >> Item Message
-            PickUpMessageObject.SetActive(JUGameManager.PlayerController.Inventory.ItemToPickUp != null);
+            // Railbound: the loot card shows the item (name, stats, the key) in place of this message
+            PickUpMessageObject.SetActive(JUGameManager.PlayerController.Inventory.ItemToPickUp != null && !Railbound.UI.LootCardHUD.Showing);
 
             if (PickUpMessageObject.activeInHierarchy && SetMessagePositionToItemPosition)
             {

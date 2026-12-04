@@ -55,6 +55,33 @@ namespace Railbound.BR
             return "Untagged";
         }
 
+        private static bool HitVehicle(Vector3 point)
+        {
+            foreach (var c in Physics.OverlapSphere(point, 0.15f, ~0, QueryTriggerInteraction.Ignore))
+                if (c.GetComponentInParent<Railbound.Vehicles.RailboundVehicle>() != null) return true;
+            return false;
+        }
+
+        private const float FlybyRadius = 2.5f;
+        private bool passed;
+
+        // someone else's bullet going past the player: not one that ends on him (that is a hit, which has its own feedback)
+        private void CheckFlyby(Vector3 from, Vector3 to)
+        {
+            var cam = Camera.main;
+            if (passed || cam == null) return;
+            Vector3 ear = cam.transform.position, seg = to - from;
+            float k = seg.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(ear - from, seg) / seg.sqrMagnitude) : 0f;
+            Vector3 closest = from + seg * k;
+            if ((closest - ear).sqrMagnitude > FlybyRadius * FlybyRadius) return;
+            var me = JUTPS.JUGameManager.PlayerController;
+            if (me != null && (target - (me.transform.position + Vector3.up)).sqrMagnitude < 4f) return;
+            if ((from - ear).sqrMagnitude < 36f && life < 0.05f) return;   // fired from beside the player
+            passed = true;
+            Railbound.Feel.CameraFeel.Flyby();
+            Railbound.Audio.GameSfx.PlayAt("bullet_whiz", closest, 0.9f, 25f);
+        }
+
         private void Update()
         {
             life += Time.deltaTime;
@@ -65,9 +92,11 @@ namespace Railbound.BR
                 transform.position = target;
                 if (impactFx != null && impactFx.Length > 0)
                     SurfaceFX.InstantiateParticleFX(impactFx, SurfaceAt(target), target, impactRotation, null);
+                if (impactFx != null && HitVehicle(target)) Railbound.Audio.GameSfx.PlayAt("metal_hit", target, 0.7f, 60f);
                 Destroy(gameObject);
                 return;
             }
+            CheckFlyby(transform.position, transform.position + to.normalized * step);
             transform.position += to.normalized * step;
             transform.rotation = Quaternion.LookRotation(to.normalized);
         }

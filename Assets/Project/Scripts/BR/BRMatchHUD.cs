@@ -18,8 +18,8 @@ namespace Railbound.BR
     /// </summary>
     public class BRMatchHUD : MonoBehaviour
     {
-        private static readonly Color Dim = new Color(1f, 1f, 1f, 0.6f);
-        private static readonly Color Faint = new Color(1f, 1f, 1f, 0.28f);
+        private static readonly Color Dim = Railbound.UI.Kit.RBTheme.TextDim;   // RB UI Kit
+        private static readonly Color Faint = Railbound.UI.Kit.RBTheme.TextFaint;
         private const float FeedLife = 7f;
         private const int FeedMax = 5;
         private const float DeathScreenSeconds = 4.5f;
@@ -36,6 +36,12 @@ namespace Railbound.BR
         private float leavePromptUntil;       // while it runs, the next leave request really leaves
         private bool spectateUiFreed;         // the mouse is free for the spectator buttons
         private Button endPlayAgain, endReturn;
+        // the standings beside the results: everyone by the place they finished in
+        private RectTransform endMain, standingsRows;
+        private TextMeshProUGUI standingsCount;
+        private readonly List<CanvasGroup> standingsFade = new List<CanvasGroup>();
+        private const int StandingsShown = 12;
+        private static readonly Color Gold = Railbound.UI.Kit.RBTheme.Signal;   // the winner's row and "you"
         private float localSurvived;          // match seconds at which the local player was eliminated
         private RectTransform feedRoot;
         private TMP_FontAsset fontBold, fontSemi;
@@ -53,8 +59,11 @@ namespace Railbound.BR
         private BRParticipant spectateTarget;
         private float nextTargetPick;
 
+        public static BRMatchHUD Instance { get; private set; }
+
         private void Awake()
         {
+            Instance = this;
             fontBold = FindFont("Rajdhani-Bold") ?? TMP_Settings.defaultFontAsset;
             fontSemi = FindFont("Rajdhani-SemiBold") ?? fontBold;
             px = MakePixel();
@@ -79,6 +88,7 @@ namespace Railbound.BR
 
         private void OnDestroy()
         {
+            if (Instance == this) Instance = null;
             Spectated = null;
             if (canvas != null) Destroy(canvas.gameObject);
         }
@@ -104,7 +114,7 @@ namespace Railbound.BR
             matchEnded = true;
             winnerName = winner;
             localWon = localIsWinner;
-            if (localIsWinner) { localPlacement = 1; StartCoroutine(VictorySlowMotion()); }
+            if (localIsWinner) { localPlacement = 1; StartCoroutine(VictorySlowMotion()); Railbound.Audio.GameSfx.Play2D("announcer_objective", 0.9f); }
         }
 
         private IEnumerator EliminationSequence(BRKillInfo k)
@@ -138,7 +148,9 @@ namespace Railbound.BR
             if (c == null) return;
 
             // the elimination screen owns the whole view while it is up
-            hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, DeathScreenUI.IsShowing ? 0f : 1f, Time.unscaledDeltaTime * 4f);
+            // (and the full map: the counters sat on its column letters)
+            bool away = DeathScreenUI.IsShowing || endShown || Railbound.UI.Map1MiniMapController.FullMapOpen;
+            hudGroup.alpha = Mathf.MoveTowards(hudGroup.alpha, away ? 0f : 1f, Time.unscaledDeltaTime * (away && !endShown && !DeathScreenUI.IsShowing ? 12f : 4f));
 
             UpdateCounters(c);
             UpdateCenterMessage(c);
@@ -189,19 +201,74 @@ namespace Railbound.BR
             row.sizeDelta = new Vector2(430f, 34f);
 
             bool mine = k.KillerIsLocal || k.VictimIsLocal;
-            var bg = NewImage("Bg", row, px, new Color(0f, 0f, 0f, mine ? 0.82f : 0.6f)); Stretch(bg.rectTransform);
-            var edge = NewImage("Edge", row, px, mine ? Color.white : Faint); var er = edge.rectTransform;
+            // RB UI Kit: ink rows; your own kills and death carry the amber edge, and your name is amber
+            var bg = NewImage("Bg", row, px, mine ? Railbound.UI.Kit.RBTheme.InkSolid : Railbound.UI.Kit.RBTheme.Ink); Stretch(bg.rectTransform);
+            var edge = NewImage("Edge", row, px, mine ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.Line); var er = edge.rectTransform;
             er.anchorMin = new Vector2(1f, 0f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(1f, 0.5f); er.sizeDelta = new Vector2(3f, 0f);
 
+            // KILLER  [weapon]  HEAD  VICTIM, right aligned: the victim at the edge, what killed it beside the name
             string killer = k.Killer.ToUpperInvariant(), victim = k.Victim.ToUpperInvariant();
-            string kc = k.KillerIsLocal ? "#FFFFFF" : "#D8D8D8", vc = k.VictimIsLocal ? "#FFFFFF" : "#A8A8A8";
-            var t = NewText("Text", row, "<color=" + kc + ">" + killer + "</color>   <color=#777777>></color>   <color=" + vc + ">" + victim + "</color>", 19, fontSemi, Color.white, 3f, TextAlignmentOptions.Right);
-            t.richText = true;
-            var tr = t.rectTransform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = new Vector2(10f, 0f); tr.offsetMax = new Vector2(-14f, 0f);
+            bool storm = k.Killer == "THE STORM" || k.Killer == "ENVIRONMENT";
+            Color kc = k.KillerIsLocal ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.Text, vc = k.VictimIsLocal ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.TextDim;
+            var line = new GameObject("Line", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
+            line.SetParent(row, false);
+            line.anchorMin = Vector2.zero; line.anchorMax = Vector2.one; line.offsetMin = new Vector2(10f, 0f); line.offsetMax = new Vector2(-14f, 0f);
+            var layout = line.GetComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleRight; layout.spacing = 10f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+            FeedText(line, storm ? killer : killer, storm ? Dim : kc);
+            var icon = storm ? null : FeedIcon(k.Weapon);
+            if (icon != null)
+            {
+                var img = NewImage("Weapon", line, icon, new Color(1f, 1f, 1f, 0.9f));
+                img.preserveAspect = true;
+                if (feedSilhouette == null) { var sh = Shader.Find("Railbound/UI/Silhouette"); if (sh != null) feedSilhouette = new Material(sh); }
+                if (feedSilhouette != null) img.material = feedSilhouette;   // the icon's shape in white, as the weapon card shows it
+                var le = img.gameObject.AddComponent<LayoutElement>();
+                float aspect = icon.rect.height > 0f ? icon.rect.width / icon.rect.height : 2f;
+                le.preferredHeight = 20f; le.preferredWidth = Mathf.Clamp(20f * aspect, 20f, 70f);
+            }
+            else FeedText(line, storm ? ">" : FeedWeaponLabel(k.Weapon), Faint, 15f);
+            if (k.Headshot) FeedText(line, "HEAD", HeadGold, 15f);
+            FeedText(line, victim, vc);
 
             feed.Insert(0, new FeedRow { Rect = row, Group = row.GetComponent<CanvasGroup>(), Born = Time.unscaledTime });
             while (feed.Count > FeedMax) { Destroy(feed[feed.Count - 1].Rect.gameObject); feed.RemoveAt(feed.Count - 1); }
         }
+
+        private static Material feedSilhouette;
+        private static readonly Color HeadGold = Railbound.UI.Kit.RBTheme.Danger;   // a headshot reads as damage, not as "you"
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> feedIcons = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        private void FeedText(Transform parent, string text, Color color, float size = 19f)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            var t = NewText("T", parent, text, size, fontSemi, color, 3f, TextAlignmentOptions.Right);
+            var fit = t.gameObject.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        private static string FeedWeaponLabel(string weapon)
+        {
+            if (weapon == "vehicle") return "VEHICLE";
+            return string.IsNullOrEmpty(weapon) ? ">" : Railbound.Gameplay.WeaponIds.Display(weapon);
+        }
+
+        // the weapon's own icon (the one its inventory card shows), from any copy of that weapon in the match
+        private static Sprite FeedIcon(string weapon)
+        {
+            if (string.IsNullOrEmpty(weapon) || weapon == "vehicle") return null;
+            if (feedIcons.TryGetValue(weapon, out var known) && known != null) return known;
+            foreach (var item in FindObjectsByType<JUTPS.ItemSystem.JUHoldableItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (item != null && item.ItemIcon != null && Railbound.Gameplay.WeaponIds.FromItemName(item.ItemName) == weapon)
+                    return feedIcons[weapon] = item.ItemIcon;
+            return null;
+        }
+
+        /// <summary>Test aid: a row as the feed would add it.</summary>
+        public static void TestFeedRow(BRKillInfo k) { var hud = FindFirstObjectByType<BRMatchHUD>(); if (hud != null) hud.AddFeedRow(k); }
 
         private void UpdateFeed()
         {
@@ -223,7 +290,7 @@ namespace Railbound.BR
         // ================================================================= spectator
         private void UpdateSpectator(BRMatchCoordinator c)
         {
-            bool spectating = eliminatedLocally && !deathSequenceRunning;
+            bool spectating = eliminatedLocally && !deathSequenceRunning && !endShown;   // the results take over from it
             spectateGroup.alpha = Mathf.MoveTowards(spectateGroup.alpha, spectating ? 1f : 0f, Time.unscaledDeltaTime * 4f);
 
             // the buttons only take clicks while the bar is visible (the root group blocks everything else)
@@ -323,8 +390,8 @@ namespace Railbound.BR
             {
                 endShown = true; endShownAt = Time.unscaledTime;
                 bool won = localWon;
-                endTitle.text = won ? "VICTORY ROYALE" : "MATCH OVER";
-                endWinner.text = won ? "LAST ONE STANDING" : "WINNER   <color=#FFFFFF>" + winnerName.ToUpperInvariant() + "</color>";
+                endTitle.text = won ? "LAST TRAIN STANDING" : "MATCH OVER";   // Railbound's own win title
+                endWinner.text = won ? "YOU OUTLASTED EVERY OPERATOR" : "WINNER   <color=#FFFFFF>" + winnerName.ToUpperInvariant() + "</color>";
                 int place = won ? 1 : (localPlacement > 0 ? localPlacement : 0);
                 int total = Mathf.Max(c.TotalCount, place);
                 float matchLength = c.MatchSeconds;
@@ -334,6 +401,10 @@ namespace Railbound.BR
                 // a player who was eliminated survived until then; the winner (or someone who never died) the whole match
                 endSurvivedVal.text = Mmss(eliminatedLocally && !won ? localSurvived : matchLength);
                 endMatchVal.text = Mmss(matchLength);
+                int listed = FillStandings(c);
+                standingsRows.parent.gameObject.SetActive(listed > 1);
+                endMain.anchoredPosition = new Vector2(listed > 1 ? -215f : 0f, 0f);
+                HideOtherScreens();
 
                 // XP and coins for this match. On a dedicated server the SERVER reports the result to Nakama and Nakama pays it: this screen
                 // only waits for that payment and shows it (the lobby plays the level-up popup if it moved the player up a level).
@@ -368,6 +439,9 @@ namespace Railbound.BR
             endGroup.blocksRaycasts = clickable;
             endGroup.interactable = clickable;
             if (!show) return;
+            // the rows come in one after another
+            for (int i = 0; i < standingsFade.Count; i++)
+                standingsFade[i].alpha = Mathf.Clamp01((Time.unscaledTime - endShownAt - 0.5f - i * 0.06f) / 0.25f);
 
             float left = Mathf.Max(0f, c.ReturnToLobbyDelay - (Time.unscaledTime - endShownAt));
             endFooter.text = "RETURNING TO LOBBY IN  <color=#FFFFFF>" + Mathf.CeilToInt(left) + "</color>      |      SPACE   PLAY AGAIN      |      ENTER   LEAVE NOW";
@@ -443,14 +517,12 @@ namespace Railbound.BR
             rootGroup = cgo.GetComponent<CanvasGroup>(); rootGroup.blocksRaycasts = false; rootGroup.interactable = false;
             var root = (RectTransform)cgo.transform;
 
-            // ---- top centre, under the compass: alive / kills (the zone card on the left already shows the storm timer)
-            var hud = NewRect("Hud", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -92), new Vector2(360, 90));
+            // ---- top centre: compass, then ALIVE / KILLS / ZONE in one strip, then the zone status line (RB UI Kit)
+            var hud = NewRect("Hud", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(700, 200));
             hudGroup = hud.gameObject.AddComponent<CanvasGroup>();
-            var plate = NewImage("Plate", hud, px, new Color(0f, 0f, 0f, 0.5f)); Stretch(plate.rectTransform);   // keeps the numbers readable over a bright sky
-            aliveNum = StatBlock(hud, "ALIVE", new Vector2(-92, 0), out _);
-            killsNum = StatBlock(hud, "KILLS", new Vector2(92, 0), out _);
-            var divider = NewImage("Divider", hud, px, Faint); var dr = divider.rectTransform;
-            dr.anchorMin = dr.anchorMax = new Vector2(0.5f, 1f); dr.pivot = new Vector2(0.5f, 1f); dr.anchoredPosition = new Vector2(0, -8); dr.sizeDelta = new Vector2(2, 64);
+            var top = Railbound.UI.Hud.RBHudTop.Create(hud);
+            aliveNum = top.AliveNumber;
+            killsNum = top.KillsNumber;
 
 
             // ---- top right: killfeed
@@ -479,7 +551,7 @@ namespace Railbound.BR
             var spec = NewRect("Spectate", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 46), new Vector2(1100, 150));
             spectateGroup = spec.gameObject.AddComponent<CanvasGroup>(); spectateGroup.alpha = 0f;
             var sbg = NewImage("Shade", spec, MakeGradient(), new Color(0, 0, 0, 0.75f)); Stretch(sbg.rectTransform);
-            var sl = NewText("Label", spec, "SPECTATING", 18, fontSemi, Dim, 12f, TextAlignmentOptions.Center);
+            var sl = NewText("Label", spec, "SPECTATING", 18, fontSemi, Railbound.UI.Kit.RBTheme.Signal, 12f, TextAlignmentOptions.Center);
             var slr = sl.rectTransform; slr.anchorMin = slr.anchorMax = new Vector2(0.5f, 0.5f); slr.pivot = new Vector2(0.5f, 0.5f); slr.anchoredPosition = new Vector2(0, 40); slr.sizeDelta = new Vector2(800, 28);
             spectateName = NewText("Name", spec, "", 46, fontBold, Color.white, 10f, TextAlignmentOptions.Center);
             var snr = spectateName.rectTransform; snr.anchorMin = snr.anchorMax = new Vector2(0.5f, 0.5f); snr.pivot = new Vector2(0.5f, 0.5f); snr.anchoredPosition = new Vector2(0, 2); snr.sizeDelta = new Vector2(1000, 60);
@@ -512,31 +584,35 @@ namespace Railbound.BR
             var end = NewRect("End", root, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             endGroup = end.gameObject.AddComponent<CanvasGroup>(); endGroup.alpha = 0f;
             var endCanvas = end.gameObject.AddComponent<Canvas>(); endCanvas.overrideSorting = true; endCanvas.sortingOrder = 205;   // above the target indicators
-            var dim = NewImage("Dim", end, px, new Color(0, 0, 0, 0.55f)); Stretch(dim.rectTransform);
-            endTitle = NewText("Title", end, "", 110, fontBold, Color.white, 26f, TextAlignmentOptions.Center);
+            var dim = NewImage("Dim", end, px, Railbound.UI.Kit.RBTheme.WithAlpha(Railbound.UI.Kit.RBTheme.InkSolid, 0.7f)); Stretch(dim.rectTransform);
+            // the title, tiles, rewards and buttons; moved left when the standings are shown beside them
+            endMain = NewRect("Main", end, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            endTitle = NewText("Title", endMain, "", 110, fontBold, Color.white, 26f, TextAlignmentOptions.Center);
             var et = endTitle.rectTransform; et.anchorMin = et.anchorMax = new Vector2(0.5f, 0.5f); et.pivot = new Vector2(0.5f, 0.5f); et.anchoredPosition = new Vector2(0, 90); et.sizeDelta = new Vector2(1500, 140);
-            var rule = NewImage("Rule", end, px, new Color(1, 1, 1, 0.4f)); var rr = rule.rectTransform;
+            var rule = NewImage("Rule", endMain, px, Railbound.UI.Kit.RBTheme.Signal); var rr = rule.rectTransform;
             rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 0.5f); rr.pivot = new Vector2(0.5f, 0.5f); rr.anchoredPosition = new Vector2(0, 14); rr.sizeDelta = new Vector2(520, 2);
-            endWinner = NewText("Winner", end, "", 30, fontSemi, Dim, 10f, TextAlignmentOptions.Center); endWinner.richText = true;
+            endWinner = NewText("Winner", endMain, "", 30, fontSemi, Dim, 10f, TextAlignmentOptions.Center); endWinner.richText = true;
             var ew = endWinner.rectTransform; ew.anchorMin = ew.anchorMax = new Vector2(0.5f, 0.5f); ew.pivot = new Vector2(0.5f, 0.5f); ew.anchoredPosition = new Vector2(0, -26); ew.sizeDelta = new Vector2(1200, 44);
 
             // the stat tiles: placement, kills, how long the player survived, how long the match lasted
-            endPlaceVal = ResultTile(end, "PLACEMENT", -345f);
+            endPlaceVal = ResultTile(endMain, "PLACEMENT", -345f);
             endPlaceVal.richText = true;
-            endKillsVal = ResultTile(end, "KILLS", -115f);
-            endSurvivedVal = ResultTile(end, "SURVIVED", 115f);
-            endMatchVal = ResultTile(end, "MATCH TIME", 345f);
+            endKillsVal = ResultTile(endMain, "KILLS", -115f);
+            endSurvivedVal = ResultTile(endMain, "SURVIVED", 115f);
+            endMatchVal = ResultTile(endMain, "MATCH TIME", 345f);
 
             // what the match earned
-            endRewards = NewText("Rewards", end, "", 24, fontSemi, Dim, 6f, TextAlignmentOptions.Center); endRewards.richText = true;
+            endRewards = NewText("Rewards", endMain, "", 24, fontSemi, Dim, 6f, TextAlignmentOptions.Center); endRewards.richText = true;
             var erw = endRewards.rectTransform; erw.anchorMin = erw.anchorMax = new Vector2(0.5f, 0.5f); erw.pivot = new Vector2(0.5f, 0.5f); erw.anchoredPosition = new Vector2(0, -196); erw.sizeDelta = new Vector2(1500, 36);
 
             // buttons (mouse); Space and Enter do the same
-            endPlayAgain = ResultButton(end, "PLAY AGAIN", new Vector2(-170, -250), true, PlayAgain);
-            endReturn = ResultButton(end, "RETURN TO LOBBY", new Vector2(170, -250), false, LeaveToLobby);
+            endPlayAgain = ResultButton(endMain, "PLAY AGAIN", new Vector2(-170, -250), true, PlayAgain);
+            endReturn = ResultButton(endMain, "RETURN TO LOBBY", new Vector2(170, -250), false, LeaveToLobby);
 
-            endFooter = NewText("Footer", end, "", 18, fontSemi, Faint + new Color(0, 0, 0, 0.35f), 6f, TextAlignmentOptions.Center); endFooter.richText = true;
+            endFooter = NewText("Footer", endMain, "", 18, fontSemi, Faint + new Color(0, 0, 0, 0.35f), 6f, TextAlignmentOptions.Center); endFooter.richText = true;
             var ef = endFooter.rectTransform; ef.anchorMin = ef.anchorMax = new Vector2(0.5f, 0.5f); ef.pivot = new Vector2(0.5f, 0.5f); ef.anchoredPosition = new Vector2(0, -318); ef.sizeDelta = new Vector2(1500, 30);
+
+            BuildStandings(end);
 
             // the root group blocks all clicks (it is a pure display); the results are the one part that takes input
             end.gameObject.AddComponent<GraphicRaycaster>();
@@ -545,11 +621,112 @@ namespace Railbound.BR
             endGroup.interactable = false;
         }
 
+        private void BuildStandings(RectTransform end)
+        {
+            var panel = NewRect("Standings", end, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-70f, 10f), new Vector2(390f, 34f * (StandingsShown + 2) + 74f));
+            var bg = NewImage("Bg", panel, px, Railbound.UI.Kit.RBTheme.Ink); Stretch(bg.rectTransform);
+            var edge = NewImage("Edge", panel, px, Railbound.UI.Kit.RBTheme.Signal); var er = edge.rectTransform;
+            er.anchorMin = new Vector2(0f, 1f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(0.5f, 1f); er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(0f, 2f);
+            var title = NewText("Title", panel, "STANDINGS", 24, fontBold, Color.white, 8f, TextAlignmentOptions.Left);
+            Place(title.rectTransform, new Vector2(20f, -14f), new Vector2(240f, 30f));
+            standingsCount = NewText("Count", panel, "", 15, fontSemi, Dim, 6f, TextAlignmentOptions.Right);
+            Place(standingsCount.rectTransform, new Vector2(150f, -20f), new Vector2(220f, 22f));
+            // column heads
+            var head = NewRect("Head", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(0f, 22f));
+            Cell(head, "#", 0f, 50f, Faint, fontSemi, 13, TextAlignmentOptions.Left, 18f);
+            Cell(head, "PLAYER", 0f, 200f, Faint, fontSemi, 13, TextAlignmentOptions.Left, 70f);
+            Cell(head, "KILLS", 0f, 70f, Faint, fontSemi, 13, TextAlignmentOptions.Right, 300f);
+            standingsRows = NewRect("Rows", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(0f, 34f * (StandingsShown + 1)));
+        }
+
+        private static void Place(RectTransform r, Vector2 topLeft, Vector2 size)
+        {
+            r.anchorMin = r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 1f); r.anchoredPosition = topLeft; r.sizeDelta = size;
+        }
+
+        private TextMeshProUGUI Cell(RectTransform row, string text, float y, float width, Color c, TMP_FontAsset font, float size, TextAlignmentOptions al, float x)
+        {
+            var t = NewText("Cell", row, text, size, font, c, 4f, al);
+            var r = t.rectTransform; r.anchorMin = new Vector2(0f, 0f); r.anchorMax = new Vector2(0f, 1f); r.pivot = new Vector2(0f, 0.5f);
+            r.anchoredPosition = new Vector2(x, y); r.sizeDelta = new Vector2(width, 0f);
+            return t;
+        }
+
+        /// <summary>Fills the standings from what this machine saw of the match. Returns how many players are listed.</summary>
+        private int FillStandings(BRMatchCoordinator c)
+        {
+            foreach (Transform t in standingsRows) Destroy(t.gameObject);
+            standingsFade.Clear();
+            var lp = c.LocalParticipant;
+            var table = MatchStandings.Table(winnerName, lp != null ? lp.DisplayName : "");
+            int me = table.FindIndex(r => r.Local);
+            // the top of the table; when the player finished below it, the last line is theirs (after a gap)
+            var shown = new List<int>();
+            for (int i = 0; i < table.Count && shown.Count < StandingsShown; i++) shown.Add(i);
+            bool cut = me >= StandingsShown;
+            if (cut) { shown.RemoveAt(shown.Count - 1); shown.Add(-1); shown.Add(me); }
+            float y = 0f;
+            foreach (int i in shown)
+            {
+                var row = NewRect("Row", standingsRows, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(0f, i < 0 ? 22f : 32f));
+                y -= i < 0 ? 22f : 34f;
+                var fade = row.gameObject.AddComponent<CanvasGroup>(); fade.alpha = 0f; standingsFade.Add(fade);
+                if (i < 0) { Cell(row, "\u2022  \u2022  \u2022", 0f, 200f, Faint, fontSemi, 12, TextAlignmentOptions.Left, 70f); continue; }
+                var r = table[i];
+                if (r.Local)
+                {
+                    var hl = NewImage("Mine", row, Railbound.UI.Kit.RBTheme.FadeRight, Railbound.UI.Kit.RBTheme.SignalSoft); Stretch(hl.rectTransform);   // you: amber edge and wash
+                    var bar = NewImage("Bar", row, px, Railbound.UI.Kit.RBTheme.Signal); var br = bar.rectTransform;
+                    br.anchorMin = new Vector2(0f, 0f); br.anchorMax = new Vector2(0f, 1f); br.pivot = new Vector2(0f, 0.5f); br.anchoredPosition = Vector2.zero; br.sizeDelta = new Vector2(3f, 0f);
+                }
+                else if ((i & 1) == 0)
+                {
+                    var zebra = NewImage("Band", row, px, new Color(1f, 1f, 1f, 0.035f)); Stretch(zebra.rectTransform);
+                }
+                Color placeColor = r.Winner ? Gold : (r.Local ? Color.white : Dim);
+                Cell(row, r.Place > 0 ? "#" + r.Place : "-", 0f, 50f, placeColor, fontBold, 20, TextAlignmentOptions.Left, 18f);
+                var name = Cell(row, r.Name.ToUpperInvariant(), 0f, 220f, r.Local || r.Winner ? Color.white : new Color(1f, 1f, 1f, 0.82f), r.Local ? fontBold : fontSemi, 19, TextAlignmentOptions.Left, 70f);
+                name.overflowMode = TextOverflowModes.Ellipsis;
+                Cell(row, r.Kills.ToString(), 0f, 70f, r.Kills > 0 ? Color.white : Faint, fontBold, 20, TextAlignmentOptions.Right, 300f);
+            }
+            standingsCount.text = table.Count + " PLAYERS";
+            // the panel ends under the last row
+            var panel = (RectTransform)standingsRows.parent;
+            panel.sizeDelta = new Vector2(panel.sizeDelta.x, 78f - y + 14f);
+            return table.Count;
+        }
+
+        // the rest of the game's screen UI (weapon and ammo, minimap, zone, objective markers) would show through the results
+        private void HideOtherScreens()
+        {
+            if (feedRoot != null) feedRoot.gameObject.SetActive(false);   // the last kill would stay over the standings
+            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (cv == null || !cv.enabled || !cv.isRootCanvas || cv == canvas || cv.renderMode == RenderMode.WorldSpace) continue;
+                cv.enabled = false;
+            }
+        }
+
+        /// <summary>Test aid: the results screen is up and the standings have come in.</summary>
+        public bool ResultsShown => endShown && endGroup != null && endGroup.alpha > 0.99f && Time.unscaledTime - endShownAt > 0.5f + standingsFade.Count * 0.06f + 0.4f;
+
+        /// <summary>Test aid: the standings as shown, one line per row.</summary>
+        public string StandingsText()
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (Transform row in standingsRows)
+            {
+                var cells = row.GetComponentsInChildren<TextMeshProUGUI>();
+                sb.AppendLine(string.Join(" | ", System.Array.ConvertAll(cells, t => t.text)) + (row.Find("Mine") != null ? "   <- you" : ""));
+            }
+            return sb.ToString();
+        }
+
         private TextMeshProUGUI ResultTile(RectTransform parent, string label, float x)
         {
             var tile = NewRect(label + " Tile", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -118), new Vector2(210, 100));
-            var bg = NewImage("Bg", tile, px, new Color(0f, 0f, 0f, 0.5f)); Stretch(bg.rectTransform);
-            var edge = NewImage("Edge", tile, px, new Color(1f, 1f, 1f, 0.35f)); var er = edge.rectTransform;
+            var bg = NewImage("Bg", tile, px, Railbound.UI.Kit.RBTheme.Ink); Stretch(bg.rectTransform);
+            var edge = NewImage("Edge", tile, px, Railbound.UI.Kit.RBTheme.LineStrong); var er = edge.rectTransform;
             er.anchorMin = new Vector2(0f, 1f); er.anchorMax = new Vector2(1f, 1f); er.pivot = new Vector2(0.5f, 1f); er.anchoredPosition = Vector2.zero; er.sizeDelta = new Vector2(0f, 2f);
             var value = NewText("Value", tile, "", 48, fontBold, Color.white, 2f, TextAlignmentOptions.Center);
             var vr = value.rectTransform; vr.anchorMin = vr.anchorMax = new Vector2(0.5f, 0.5f); vr.pivot = new Vector2(0.5f, 0.5f); vr.anchoredPosition = new Vector2(0, 12); vr.sizeDelta = new Vector2(200, 60);
@@ -561,18 +738,19 @@ namespace Railbound.BR
         private Button ResultButton(RectTransform parent, string label, Vector2 pos, bool primary, UnityEngine.Events.UnityAction onClick, Vector2? size = null, float fontSize = 22f)
         {
             var r = NewRect(label + " Button", parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, size ?? new Vector2(320, 58));
-            var bg = NewImage("Bg", r, px, primary ? Color.white : new Color(1f, 1f, 1f, 0.14f)); Stretch(bg.rectTransform);
+            // RB UI Kit: the primary action is amber with dark text, the others ink
+            var bg = NewImage("Bg", r, px, primary ? Railbound.UI.Kit.RBTheme.Signal : Railbound.UI.Kit.RBTheme.InkRaised); Stretch(bg.rectTransform);
             bg.raycastTarget = true;
             var btn = r.gameObject.AddComponent<Button>();
             btn.targetGraphic = bg;
             var colors = btn.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = primary ? new Color(0.82f, 0.82f, 0.82f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
-            colors.pressedColor = primary ? new Color(0.6f, 0.6f, 0.6f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
+            colors.highlightedColor = primary ? new Color(1.12f, 1.1f, 1.06f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
+            colors.pressedColor = primary ? new Color(0.88f, 0.84f, 0.78f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
             colors.fadeDuration = 0.08f;
             btn.colors = colors;
             btn.onClick.AddListener(onClick);
-            var txt = NewText("Label", r, label, fontSize, fontBold, primary ? Color.black : Color.white, 8f, TextAlignmentOptions.Center);
+            var txt = NewText("Label", r, label, fontSize, fontBold, primary ? Railbound.UI.Kit.RBTheme.OnSignal : Railbound.UI.Kit.RBTheme.Text, 8f, TextAlignmentOptions.Center);
             Stretch(txt.rectTransform);
             return btn;
         }

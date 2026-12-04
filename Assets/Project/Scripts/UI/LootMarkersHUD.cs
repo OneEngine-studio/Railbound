@@ -16,7 +16,7 @@ namespace Railbound.UI
     /// </summary>
     public sealed class LootMarkersHUD : MonoBehaviour
     {
-        public enum Kind { Medkit, Ammo }
+        public enum Kind { Medkit, Ammo, Armor }
 
         private const float FullAlphaDistance = 25f, MaxDistance = 60f, NearDistance = 3.5f, HeightOffset = 0.55f;
         private const int MaxMarkers = 24;
@@ -85,7 +85,7 @@ namespace Railbound.UI
 
         private Marker Build(GameObject item, Kind kind)
         {
-            Color accent = kind == Kind.Medkit ? MedkitAccent : AmmoAccent;
+            Color accent = kind == Kind.Medkit ? MedkitAccent : kind == Kind.Armor ? Railbound.Gameplay.ArmorPlatePickup.Accent : AmmoAccent;
             var root = NewRect("Marker", layer, new Vector2(120, 70));
             var group = root.gameObject.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false; group.interactable = false;
@@ -107,6 +107,13 @@ namespace Railbound.UI
                 NewImage("H", icon, Color.white, Vector2.zero, new Vector2(12, 3.5f));
                 NewImage("V", icon, Color.white, Vector2.zero, new Vector2(3.5f, 12));
             }
+            else if (kind == Kind.Armor)
+            {
+                // a plate: a slab with a strap across it
+                NewImage("Slab", icon, Color.white, new Vector2(0, -0.5f), new Vector2(10, 11));
+                NewImage("Top", icon, Color.white, new Vector2(0, 5.5f), new Vector2(6, 2));
+                NewImage("Strap", icon, new Color(0.04f, 0.05f, 0.06f, 1f), new Vector2(0, 1f), new Vector2(10, 2));
+            }
             else
             {
                 for (int i = -1; i <= 1; i++) NewImage("Round", icon, Color.white, new Vector2(i * 4f, 0), new Vector2(2.5f, 11));
@@ -117,13 +124,14 @@ namespace Railbound.UI
             plate.anchoredPosition = new Vector2(0, -12);
             var plateImg = plate.gameObject.AddComponent<Image>();
             plateImg.sprite = pixel; plateImg.color = new Color(0f, 0f, 0f, 0.55f); plateImg.raycastTarget = false;
-            var label = NewText(plate, kind == Kind.Medkit ? "MEDKIT" : "AMMO");
+            var label = NewText(plate, NameOf(kind));
 
             return new Marker { Item = item, Kind = kind, Root = root, Group = group, DiamondFill = fill, Label = label, Born = Time.unscaledTime };
         }
 
         private void LateUpdate()
         {
+            canvas.enabled = !Map1MiniMapController.FullMapOpen && !DeathScreenUI.IsShowing;   // the full map and the elimination screen own the screen
             var cam = Camera.main;
             Transform me = JUTPS.JUGameManager.PlayerController != null ? JUTPS.JUGameManager.PlayerController.transform : (cam != null ? cam.transform : null);
             for (int i = markers.Count - 1; i >= 0; i--)
@@ -152,8 +160,9 @@ namespace Railbound.UI
                 c.a = Mathf.MoveTowards(c.a, near ? 0.9f : 0f, Time.unscaledDeltaTime * 4f);
                 m.DiamondFill.color = c;
 
-                string name = m.Kind == Kind.Medkit ? "MEDKIT" : "AMMO";
-                string text = near ? "WALK OVER TO PICK UP" : name + "  ·  " + Mathf.RoundToInt(distance) + " M";
+                string name = NameOf(m.Kind);
+                bool full = m.Kind == Kind.Armor && near && Railbound.Gameplay.BodyArmor.Of(JUTPS.JUGameManager.PlayerController) is Railbound.Gameplay.BodyArmor worn && worn.IsFull;
+                string text = full ? "ARMOR FULL" : near ? "WALK OVER TO PICK UP" : name + "  ·  " + Mathf.RoundToInt(distance) + " M";
                 if (m.Near != near || m.Label.text != text) { m.Label.text = text; m.Near = near; }
                 m.Distance = distance;
             }
@@ -186,8 +195,11 @@ namespace Railbound.UI
             }
         }
 
+        private static string NameOf(Kind k) => k == Kind.Medkit ? "MEDKIT" : k == Kind.Armor ? "ARMOR PLATE" : "AMMO";
+
         private static bool IsGone(Marker m)
         {
+            if (m.Kind == Kind.Armor) { var plate = m.Item != null ? m.Item.GetComponent<Railbound.Gameplay.ArmorPlatePickup>() : null; if (plate != null && plate.IsPickedUp) return true; }
             if (m.Item == null || !m.Item.activeInHierarchy) return true;
             if (m.Kind == Kind.Medkit) { var p = m.Item.GetComponent<Railbound.Gameplay.MedkitPickup>(); return p != null && p.IsPickedUp; }
             var a = m.Item.GetComponent<Railbound.Gameplay.AmmoBoxPickup>();

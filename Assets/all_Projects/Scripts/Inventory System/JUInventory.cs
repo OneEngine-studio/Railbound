@@ -207,9 +207,21 @@ namespace JUTPS.InventorySystem
 
             ItemsAround = Physics.OverlapSphere(transform.TransformPoint(CheckerOffset), 1, ItemLayer);
 
-            if (ItemsAround.Length > 0 && ItemToPickUp == null)
+            // Railbound: the item offered is the nearest one in reach. It used to be whichever came first and then stayed offered as long as
+            // anything at all was in reach, so walking from one item onto the next kept offering (and picking up) the first, from afar.
+            if (ItemsAround.Length > 0)
             {
-                ItemToPickUp = ItemsAround[0].GetComponent<JUItem>() == null ? null : ItemsAround[0].GetComponent<JUItem>();
+                JUItem nearest = null;
+                float best = float.MaxValue;
+                Vector3 centre = transform.TransformPoint(CheckerOffset);
+                foreach (var c in ItemsAround)
+                {
+                    var it = c != null ? c.GetComponentInParent<JUItem>() : null;
+                    if (it == null || !it.gameObject.activeInHierarchy) continue;
+                    float d = (c.ClosestPoint(centre) - centre).sqrMagnitude;
+                    if (d < best) { best = d; nearest = it; }
+                }
+                ItemToPickUp = nearest;
             }
             if (ItemToPickUp != null && ItemsAround.Length == 0)
             {

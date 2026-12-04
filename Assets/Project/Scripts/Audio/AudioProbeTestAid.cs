@@ -127,6 +127,115 @@ namespace Railbound.Audio
             r.AppendLine($"fall from 4 m: landings {lands} -> {Railbound.Feel.MovementFeel.Landings}, jumps {Railbound.Feel.MovementFeel.Jumps}, alive {Me != null && !Me.GetComponent<JUHealth>().IsDead}");
             r.AppendLine($"movement clips: jump {Resources.Load<AudioClip>("Audio/Movement/Jump") != null}, land {Resources.Load<AudioClip>("Audio/Movement/Player_Land") != null}");
 
+            // the Sonniss clips: all present, the match loops audible, one-shots start
+            foreach (var clip in new[] { "ambience_meadow", "zone_hum", "zone_siren", "vehicle_explosion", "vehicle_debris", "car_door", "metal_hit", "melee_swing", "announcer_headshot", "announcer_objective" })
+                r.AppendLine($"sound {clip}: {GameSfx.Clips(clip).Length} clip(s)");
+            int started = GameSfx.Played;
+            GameSfx.PlayAt("vehicle_explosion", Me.transform.position + Vector3.forward * 20f, 1f, 300f);
+            GameSfx.Play2D("announcer_headshot");
+            var me = Me.GetComponent<JUCharacterController>();
+            me._DoPunch();
+            yield return new WaitForSecondsRealtime(1f);
+            r.AppendLine($"one-shots started {GameSfx.Played - started} (explosion, announcer, punch swing)");
+            r.AppendLine($"soundscape: ambience {MatchSoundscape.AmbienceNow:0.00}, zone hum {MatchSoundscape.HumNow:0.00}, sirens {MatchSoundscape.Sirens}");
+
+            // camera reactions: a hit, a shot, a bullet passing and an explosion nearby
+            var cam = Camera.main;
+            Railbound.Gameplay.HitFeedback.Report(Me.transform.position + Vector3.forward * 10f, true, 30f);
+            yield return null;
+            r.AppendLine($"damage lens: pulses {Railbound.Feel.DamageLens.Pulses}, weight {Railbound.Feel.DamageLens.WeightNow:0.00}");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "damage_lens.png"));
+            yield return new WaitForSecondsRealtime(1f);
+            r.AppendLine($"damage lens after 1 s: weight {Railbound.Feel.DamageLens.WeightNow:0.00}");
+            var held = me.WeaponInUseRightHand;
+            int kicks = Railbound.Feel.CameraFeel.Kicks;
+            if (held != null) held.Shot();
+            yield return new WaitForSecondsRealtime(0.5f);
+            r.AppendLine($"weapon kick: held {(held != null ? held.ItemName : "none")}, kicks {kicks} -> {Railbound.Feel.CameraFeel.Kicks}");
+            int flybys = Railbound.Feel.CameraFeel.Flybys;
+            var gun = held != null ? held : FindFirstObjectByType<JUTPS.WeaponSystem.Weapon>();
+            if (gun != null && cam != null)
+            {
+                Vector3 side = cam.transform.position + cam.transform.right * 1.2f;
+                BR.BRBulletVisual.Spawn(gun.BulletPrefab, side + cam.transform.forward * 40f, side - cam.transform.forward * 40f, Quaternion.LookRotation(-cam.transform.forward), Vector3.zero);
+            }
+            yield return new WaitForSecondsRealtime(0.8f);
+            r.AppendLine($"flyby: {flybys} -> {Railbound.Feel.CameraFeel.Flybys}");
+
+            // the CC0 clips: present, and in use by the guns, the footsteps and the voices
+            foreach (var clip in new[] { "gun_pistol", "gun_smg", "gun_shotgun", "gun_sniper", "gun_distant", "bullet_whiz", "step_grass", "step_stone", "hurt", "death", "grenade_pin", "explosion_grenade" })
+                r.AppendLine($"cc0 {clip}: {GameSfx.Clips(clip).Length} clip(s)");
+            var steps = Me.GetComponentInChildren<JUTPS.FX.JUFootstep>(true);
+            if (steps != null)
+                foreach (var set in steps.FootstepAudioClips)
+                    r.AppendLine($"footsteps {set.SurfaceTag}: {string.Join(", ", set.AudioClips.Where(a => a != null).Select(a => a.name))}");
+            int voiced = GameSfx.Played;
+            Me.GetComponent<JUHealth>().DoDamage(10f, Me.transform.position + Vector3.up);
+            yield return new WaitForSecondsRealtime(0.5f);
+            r.AppendLine($"hurt voice on 10 damage: {GameSfx.Played - voiced} sound(s)");
+
+            // the parts the earlier rounds did not reach
+            Vector3 ear = Camera.main != null ? Camera.main.transform.position : Me.transform.position;
+            Vector3 fwd = Camera.main != null ? Camera.main.transform.forward : Vector3.forward;
+            var dummy = AudioClip.Create("prefab_shot", 4800, 1, 48000, false);
+            foreach (var gunName in new[] { "P226", "P226 Dual", "UMP", "Benelli M4", "M82", "UnknownGun" })
+            {
+                WeaponShotAudio.PlayShot(dummy, ear + fwd * 10f, 1f, gunName);
+                string near = WeaponShotAudio.LastShot;
+                float range = WeaponShotAudio.RangeFor(gunName);
+                WeaponShotAudio.PlayShot(dummy, ear + fwd * range * 0.6f, 1f, gunName);
+                r.AppendLine($"gun {gunName}: near {near} | far {WeaponShotAudio.LastShot}");
+                yield return new WaitForSecondsRealtime(0.4f);
+            }
+
+            GameSfx.Recent.Clear();
+            var blast = new GameObject("[Test] Explosion").AddComponent<JUTPS.PhysicsScripts.Explosion>();
+            blast.transform.position = ear + fwd * 15f;
+            blast.DamageCharacters = false;
+            int shakes = Railbound.Feel.CameraFeel.Shakes;
+            blast.Explode();
+            yield return new WaitForSecondsRealtime(0.3f);
+            r.AppendLine($"explosion: sounds [{string.Join(", ", GameSfx.Recent)}], shakes {shakes} -> {Railbound.Feel.CameraFeel.Shakes}");
+            Destroy(blast.gameObject, 1f);
+
+            GameSfx.Recent.Clear();
+            GameSfx.PlayAt("grenade_pin", ear + fwd * 2f, 0.8f, 20f);
+            r.AppendLine($"grenade pin (called directly, no grenade item exists in the project): [{string.Join(", ", GameSfx.Recent)}]");
+
+            // a bot dies on this machine the way a kill from the local player does (the server decides)
+            GameSfx.Recent.Clear();
+            JUHealth victim = null; float bd = float.MaxValue;
+            foreach (var b in FindObjectsByType<BR.BRNetBot>(FindObjectsSortMode.None))
+            {
+                var h = b.GetComponent<JUHealth>();
+                if (h == null || h.IsDead) continue;
+                float d = Vector3.Distance(b.transform.position, ear);
+                if (d < bd) { bd = d; victim = h; }
+            }
+            if (victim != null)
+            {
+                Vector3 close = victim.transform.position + Vector3.up * 1.2f - fwd * 6f;
+                if (Camera.main != null) Camera.main.transform.position = close;
+                JUHealth.PendingAttacker = Me;
+                victim.DoDamage(victim.Health + 5f, victim.transform.position + Vector3.up * 1.4f);
+                JUHealth.PendingAttacker = null;
+                float waited2 = 0f;
+                while (waited2 < 4f && !victim.IsDead) { waited2 += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
+                yield return new WaitForSecondsRealtime(0.3f);
+                r.AppendLine($"bot death at {bd:0} m: dead={victim.IsDead} after {waited2:0.0} s, sounds [{string.Join(", ", GameSfx.Recent)}]");
+            }
+            else r.AppendLine("bot death: no living bot");
+
+            // the player's own death
+            GameSfx.Recent.Clear();
+            var mine = Me.GetComponent<JUHealth>();
+            string ownState = $"alive before {!mine.IsDead} (health {mine.Health:0}), voice hooked {Railbound.Feel.MovementFeel.HasVoice(Me)}";
+            mine.DoDamage(9999f, Me.transform.position + Vector3.up);
+            float waited3 = 0f;
+            while (waited3 < 4f && !mine.IsDead) { waited3 += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
+            yield return new WaitForSecondsRealtime(0.3f);
+            r.AppendLine($"own death: {ownState}, dead={mine.IsDead} after {waited3:0.0} s, sounds [{string.Join(", ", GameSfx.Recent)}]");
+
             File.WriteAllText(Path.Combine(dir, "audio.txt"), r.ToString());
             Debug.Log("[AudioProbe] DONE\n" + r);
         }

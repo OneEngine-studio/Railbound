@@ -75,6 +75,18 @@ namespace Railbound.BR
         }
 
         public static int RegisteredCount => layoutItems.Count;
+        /// <summary>Every loot item this machine knows of: the placed loot, then the drops (some may be taken or gone by now).</summary>
+        public static IEnumerable<GameObject> AllItems()
+        {
+            for (int i = 0; i < layoutItems.Count; i++) yield return layoutItems[i];
+            if (Instance != null) foreach (var go in Instance.dynamicItems.Values) yield return go;
+        }
+        /// <summary>The placed loot item with this id (it may be hidden by now: taken), or null.</summary>
+        public static GameObject ItemById(int id)
+        {
+            if (id >= 0 && id < layoutItems.Count) return layoutItems[id];
+            return id >= DynamicIdBase && Instance != null && Instance.dynamicItems.TryGetValue(id, out var go) ? go : null;   // a bot's drop
+        }
         public static int TakenCount => Instance != null && Instance.IsSpawned ? Instance.taken.Count : 0;
 
         // ------------------------------------------------------------------ network
@@ -222,7 +234,7 @@ namespace Railbound.BR
         }
 
         // ------------------------------------------------------------------ drops from dying bots
-        public enum DropKind : byte { Medkit = 0, AmmoBox = 1, Weapon = 2 }
+        public enum DropKind : byte { Medkit = 0, AmmoBox = 1, Weapon = 2, Armor = 3 }
 
         /// <summary>True when <paramref name="go"/> is a dead character's dropped weapon announced on this peer.</summary>
         public static bool IsWeaponDrop(GameObject go)
@@ -264,15 +276,16 @@ namespace Railbound.BR
         }
 
         /// <summary>Server only: a bot dropped <paramref name="item"/>; make the same pickup appear on every client.</summary>
-        public static void ServerAnnounceDrop(DropKind kind, GameObject item, Vector3 velocity, Vector3 torque)
+        public static int ServerAnnounceDrop(DropKind kind, GameObject item, Vector3 velocity, Vector3 torque)
         {
             var s = Instance;
-            if (s == null || !s.IsSpawned || !s.IsServer || item == null) return;
+            if (s == null || !s.IsSpawned || !s.IsServer || item == null) return -1;
             int id = s.nextDynamicId++;
             s.dynamicItems[id] = item;
             s.dynamicKinds[id] = (byte)kind;
             Debug.Log($"[BRLootSync] Drop {id} ({kind}) announced at {item.transform.position}.");
             s.DropClientRpc(id, (byte)kind, item.transform.position, item.transform.rotation, velocity, torque);
+            return id;
         }
 
         [ClientRpc]
@@ -281,6 +294,20 @@ namespace Railbound.BR
             if (IsServer) return;                      // the server made the real one
             if (dynamicItems.TryGetValue(id, out var already) && already != null) return;   // already have it
             Debug.Log($"[BRLootSync] Drop {id} created at {position}.");
+            if (kind == (byte)DropKind.Armor)
+            {
+                // an armor plate is made in code, like the ones placed at the start
+                var plate = Railbound.Gameplay.ArmorPlatePickup.Create(position, rotation, null, Railbound.Gameplay.ArmorPlatePickup.LookFrom(ammoBoxPrefab, medkitPrefab));
+                Railbound.AI.BattleRoyaleLootDropper.IgnoreNearbyBodies(plate.gameObject);
+                plate.LootId = id;
+                plate.Settle();
+                var prb = plate.GetComponent<Rigidbody>();
+                if (prb != null) { prb.velocity = velocity; prb.angularVelocity = torque; }
+                dynamicItems[id] = plate.gameObject;
+                nextDynamicId = Mathf.Max(nextDynamicId, id + 1);
+                for (int i = 0; i < taken.Count; i++) if (taken[i] == id) { seenTaken.Add(id); plate.gameObject.SetActive(false); break; }
+                return;
+            }
             var prefab = kind == (byte)DropKind.Medkit ? medkitPrefab : ammoBoxPrefab;
             if (prefab == null) return;
 

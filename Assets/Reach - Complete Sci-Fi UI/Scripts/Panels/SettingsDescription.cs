@@ -19,6 +19,14 @@ namespace Michsky.UI.Reach
         [SerializeField] private string titleKey;
         [SerializeField] private string descriptionKey;
 
+        /// <summary>Railbound: the text a row copied at runtime shows (no localization key: it is not in the language tables).</summary>
+        public void SetContent(string newTitle, string newDescription)
+        {
+            title = newTitle;
+            description = newDescription;
+            titleKey = descriptionKey = null;
+        }
+
         void Start()
         {
             if (manager == null && FindObjectsOfType(typeof(SettingsDescriptionManager)).Length > 0) 

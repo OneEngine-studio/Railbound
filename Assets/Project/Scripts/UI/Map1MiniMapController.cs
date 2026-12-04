@@ -36,9 +36,10 @@ namespace Railbound.UI
         [System.NonSerialized] private int textureSize = 1536;
 
         private static readonly Color White = Color.white;
-        private static readonly Color Danger = new Color(1f, 0.36f, 0.30f, 1f);
-        private static readonly Color Amber = new Color(1f, 0.74f, 0.25f, 1f);
-        private static readonly Color Panel = new Color(0.02f, 0.025f, 0.03f, 0.88f);
+        // the RB UI Kit's colours: ink panels, danger red, amber for you and your waypoint
+        private static readonly Color Danger = Kit.RBTheme.Danger;
+        private static readonly Color Amber = Kit.RBTheme.Signal;
+        private static readonly Color Panel = Kit.RBTheme.Ink;
 
         // ---- map space ----
         private Terrain _terrain;
@@ -88,6 +89,93 @@ namespace Railbound.UI
         private static Sprite _dot, _arrow;
 
         public bool IsFullMapOpen => _wantOpen;
+        /// <summary>The full map is open: it owns the screen, and the world HUD (counters, loot markers, loot card) steps aside.</summary>
+        public static bool FullMapOpen => Instance != null && Instance.IsFullMapOpen;
+
+        // ---- full map: zoom, pan, waypoint ----
+        private const float MaxZoom = 4f, ArriveMetres = 12f;
+        private float _zoom = 1f;
+        private Vector2 _pan;                  // map units (ui px at zoom 1) the view centre is moved by
+        private Vector3? _waypoint;
+        private Image _wpMini, _wpFull;
+        private RectTransform _wpScreen;
+        private TextMeshProUGUI _wpDistance;
+        private CanvasGroup _wpScreenGroup;
+        private bool _dragging, _pressed;
+        private Vector2 _pressAt, _lastMouse;
+        private CursorLockMode _cursorBefore;
+        private bool _cursorVisibleBefore, _inputBefore = true, _cursorTaken;
+
+        /// <summary>The player's waypoint, if one is set.</summary>
+        public Vector3? Waypoint => _waypoint;
+        /// <summary>Test aid: the full map's zoom.</summary>
+        public float Zoom => _zoom;
+
+        public void SetWaypoint(Vector3 world)
+        {
+            world.y = GroundAt(world);
+            _waypoint = world;
+            Railbound.UI.UISfx.Play(Railbound.UI.UISfx.Kind.Confirm);
+        }
+
+        public void ClearWaypoint() { _waypoint = null; }
+
+        // ---- other markers (pings): a dot on both maps, kept their size, until removed ----
+        private class Marker { public Image Mini, Full; public Vector3 At; }
+        private readonly Dictionary<int, Marker> _markers = new Dictionary<int, Marker>();
+
+        public void SetMarker(int id, Vector3 world, Color color)
+        {
+            if (_mini == null || _full == null) return;
+            if (!_markers.TryGetValue(id, out var m))
+            {
+                m = new Marker { Mini = NewImage("Marker", _mini.world, GetDiamond(), color), Full = NewImage("Marker", _full.world, GetDiamond(), color) };
+                m.Mini.rectTransform.sizeDelta = new Vector2(11f, 11f);
+                m.Full.rectTransform.sizeDelta = new Vector2(15f, 15f);
+                _markers[id] = m;
+            }
+            m.At = world;
+            m.Mini.color = m.Full.color = color;
+        }
+
+        public void RemoveMarker(int id)
+        {
+            if (!_markers.TryGetValue(id, out var m)) return;
+            if (m.Mini != null) Destroy(m.Mini.gameObject);
+            if (m.Full != null) Destroy(m.Full.gameObject);
+            _markers.Remove(id);
+        }
+
+        private void UpdateMarkers()
+        {
+            float keep = 1f / Mathf.Max(1f, _zoom);
+            foreach (var m in _markers.Values)
+            {
+                m.Mini.rectTransform.anchoredPosition = ToMap(m.At, _mini.ppm);
+                m.Mini.rectTransform.localRotation = Quaternion.Inverse(_mini.world.localRotation);
+                m.Full.rectTransform.anchoredPosition = ToMap(m.At, _full.ppm);
+                m.Full.rectTransform.localScale = new Vector3(keep, keep, 1f);
+            }
+        }
+
+        /// <summary>Zooms the full map in on a world position (test aid; the player uses the wheel).</summary>
+        public void ZoomAt(Vector3 world, float zoom) { if (_full != null) SetZoom(zoom, ToMap(world, _full.ppm)); }
+
+        /// <summary>Test aid: the on-screen waypoint distance text and whether the marker shows.</summary>
+        public string WaypointLabel => _wpDistance != null ? _wpDistance.text : "";
+        public bool WaypointMarkerShown => _wpScreenGroup != null && _wpScreenGroup.alpha > 0.5f;
+
+        /// <summary>Zooms the full map to <paramref name="zoom"/> keeping the map point under <paramref name="focus"/> (map units) in place.</summary>
+        public void SetZoom(float zoom, Vector2 focus)
+        {
+            float z = Mathf.Clamp(zoom, 1f, MaxZoom);
+            // the point under the cursor stays put: viewport = (focus + offset) * zoom
+            Vector2 offset = -_pan;
+            Vector2 view = (focus + offset) * _zoom;
+            _zoom = z;
+            _pan = -(view / _zoom - focus);
+            ClampPan();
+        }
 
         // ------------------------------------------------------------------------------------------------ lifecycle
         private void Awake()
@@ -208,7 +296,7 @@ namespace Railbound.UI
             _mini.playerArrow = NewImage("Player", _mini.viewport, GetArrow(), White).rectTransform;
             _mini.playerArrow.sizeDelta = new Vector2(18f, 18f);
 
-            AddBorder(root, 1.5f, new Color(1f, 1f, 1f, 0.55f));
+            AddBorder(root, 1f, Kit.RBTheme.LineStrong);
 
             _miniNorth = NewText("North", root, "N", 17f, TextAlignmentOptions.Center, White, true);
             _miniNorth.rectTransform.sizeDelta = new Vector2(22f, 22f);
@@ -286,7 +374,7 @@ namespace Railbound.UI
             }
 
             // --- info panel (kept deliberately short) ---
-            const float infoH = 440f;
+            const float infoH = 500f;
             var info = NewImage("Info", _overlayContent, null, Panel);
             var ir = info.rectTransform;
             ir.anchorMin = ir.anchorMax = new Vector2(1f, 1f);
@@ -309,11 +397,12 @@ namespace Railbound.UI
             LegendRow(ir, ref y, "SAFE ZONE", LegendKind.Dots, White);
             LegendRow(ir, ref y, "SAFE PATH", LegendKind.Path, Amber);
             LegendRow(ir, ref y, "HOSTILE", LegendKind.Dot, Danger);
+            LegendRow(ir, ref y, "WAYPOINT", LegendKind.Diamond, Amber);
 
-            var close = NewText("Close", ir, "[" + mapKey + "]  CLOSE", 17f, TextAlignmentOptions.BottomRight, new Color(1f, 1f, 1f, 0.7f), true);
+            var close = NewText("Close", ir, "CLICK  WAYPOINT     RIGHT CLICK  CLEAR\nWHEEL  ZOOM     DRAG  MOVE     [" + Railbound.UI.PlayerKeys.Label(Railbound.UI.PlayerKeys.Map) + "]  CLOSE", 15f, TextAlignmentOptions.BottomRight, new Color(1f, 1f, 1f, 0.7f), true);
             close.rectTransform.anchorMin = close.rectTransform.anchorMax = new Vector2(1f, 0f);
             close.rectTransform.pivot = new Vector2(1f, 0f);
-            close.rectTransform.sizeDelta = new Vector2(200f, 26f);
+            close.rectTransform.sizeDelta = new Vector2(360f, 44f);
             close.rectTransform.anchoredPosition = new Vector2(-18f, 14f);
 
             // north label on the frame
@@ -324,7 +413,7 @@ namespace Railbound.UI
             _overlay.gameObject.SetActive(false);
         }
 
-        private enum LegendKind { Arrow, Dots, DotsSmall, Path, Dot }
+        private enum LegendKind { Arrow, Dots, DotsSmall, Path, Dot, Diamond }
 
         private void LegendRow(RectTransform parent, ref float y, string label, LegendKind kind, Color col)
         {
@@ -341,6 +430,9 @@ namespace Railbound.UI
                     break;
                 case LegendKind.Dot:
                     Icon(row, new Vector2(30f, -13f), GetDot(), col, 10f);
+                    break;
+                case LegendKind.Diamond:
+                    Icon(row, new Vector2(30f, -13f), GetDiamond(), col, 14f);
                     break;
                 case LegendKind.Dots:
                 case LegendKind.DotsSmall:
@@ -415,8 +507,26 @@ namespace Railbound.UI
 
         public void SetFullMap(bool open)
         {
+            if (open == _wantOpen) { if (open && _overlay != null) _overlay.gameObject.SetActive(true); return; }
             _wantOpen = open;
             if (open && _overlay != null) _overlay.gameObject.SetActive(true);
+            var pc = Railbound.Gameplay.LocalPlayer.Controller;
+            if (open)
+            {
+                _cursorBefore = Cursor.lockState; _cursorVisibleBefore = Cursor.visible;
+                _inputBefore = pc == null || pc.UseDefaultControllerInput;
+                Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
+                if (pc != null) pc.UseDefaultControllerInput = false;
+                _cursorTaken = true;
+                _zoom = 1f; _pan = Vector2.zero;
+            }
+            else if (_cursorTaken)
+            {
+                _cursorTaken = false;
+                Cursor.lockState = _cursorBefore; Cursor.visible = _cursorVisibleBefore;
+                if (pc != null) pc.UseDefaultControllerInput = _inputBefore;
+                _dragging = _pressed = false;
+            }
         }
 
         /// <summary>
@@ -457,7 +567,7 @@ namespace Railbound.UI
                 _overlayContent.localScale = Vector3.one * Mathf.Lerp(0.95f, 1f, ease);
                 if (_openT <= 0f && _overlay.gameObject.activeSelf) _overlay.gameObject.SetActive(false);
             }
-            _miniGroup.alpha = 1f - ease;
+            _miniGroup.alpha = DeathScreenUI.IsShowing ? 0f : 1f - ease;   // the elimination screen owns the view
 
             bool ringsDue = Time.unscaledTime >= _nextRingUpdate;
             if (ringsDue) _nextRingUpdate = Time.unscaledTime + 0.15f;
@@ -492,6 +602,99 @@ namespace Railbound.UI
             }
 
             UpdatePings();
+            UpdateWaypoint(pp);
+            UpdateMarkers();
+        }
+
+        // ---------------- waypoint
+        private void UpdateWaypoint(Vector3 pp)
+        {
+            if (_wpMini == null)
+            {
+                _wpMini = NewImage("Waypoint", _mini.world, GetDiamond(), Amber);
+                _wpMini.rectTransform.sizeDelta = new Vector2(14f, 14f);
+                _wpFull = NewImage("Waypoint", _full.world, GetDiamond(), Amber);
+                _wpFull.rectTransform.sizeDelta = new Vector2(20f, 20f);
+                BuildWaypointMarker();
+            }
+            if (_waypoint.HasValue && _player != null && Vector2.Distance(new Vector2(pp.x, pp.z), new Vector2(_waypoint.Value.x, _waypoint.Value.z)) < ArriveMetres)
+                _waypoint = null;   // arrived
+            bool on = _waypoint.HasValue;
+            _wpMini.gameObject.SetActive(on);
+            _wpFull.gameObject.SetActive(on);
+            _wpScreenGroup.alpha = Mathf.MoveTowards(_wpScreenGroup.alpha, on && !_wantOpen ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+            if (!on) return;
+            Vector3 w = _waypoint.Value;
+            _wpMini.rectTransform.anchoredPosition = ToMap(w, _mini.ppm);
+            _wpMini.rectTransform.localRotation = Quaternion.Inverse(_mini.world.localRotation);
+            _wpFull.rectTransform.anchoredPosition = ToMap(w, _full.ppm);
+            _wpFull.rectTransform.SetAsLastSibling();
+
+            // on screen: above the spot, held to the screen edge when it is off screen or behind
+            var cam = _cam != null ? _cam : Camera.main;
+            if (cam == null) return;
+            Vector3 sp = cam.WorldToScreenPoint(w + Vector3.up * 2.5f);
+            bool behind = sp.z < 0f;
+            Vector2 s = new Vector2(sp.x, sp.y);
+            if (behind) s = new Vector2(Screen.width, Screen.height) - s;
+            float m = 40f;
+            Vector2 centre = new Vector2(Screen.width, Screen.height) * 0.5f;
+            if (behind || s.x < m || s.x > Screen.width - m || s.y < m || s.y > Screen.height - m)
+            {
+                Vector2 d = s - centre;
+                if (behind && d.sqrMagnitude < 1f) d = Vector2.down;
+                float k = Mathf.Min((Screen.width * 0.5f - m) / Mathf.Max(0.01f, Mathf.Abs(d.x)), (Screen.height * 0.5f - m) / Mathf.Max(0.01f, Mathf.Abs(d.y)));
+                s = centre + d * Mathf.Min(1f, k);
+            }
+            var canvas = _wpScreen.GetComponentInParent<Canvas>();
+            float scale = canvas != null ? canvas.scaleFactor : 1f;
+            _wpScreen.anchoredPosition = s / Mathf.Max(0.01f, scale);
+            int metres = _player != null ? Mathf.RoundToInt(Vector3.Distance(pp, w)) : 0;
+            _wpDistance.text = metres + " M";
+        }
+
+        private void BuildWaypointMarker()
+        {
+            var go = new GameObject("[HUD] Waypoint", typeof(Canvas), typeof(CanvasScaler));   // its own top-level canvas
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 39;
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            _wpScreen = NewRect("Marker", go.transform);
+            _wpScreen.anchorMin = _wpScreen.anchorMax = Vector2.zero;
+            _wpScreenGroup = _wpScreen.gameObject.AddComponent<CanvasGroup>();
+            _wpScreenGroup.alpha = 0f; _wpScreenGroup.blocksRaycasts = false;
+            var icon = NewImage("Icon", _wpScreen, GetDiamond(), Amber);
+            icon.rectTransform.sizeDelta = new Vector2(20f, 20f);
+            icon.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.6f);
+            _wpDistance = NewText("Distance", _wpScreen, "", 17f, TextAlignmentOptions.Center, Amber, true);
+            _wpDistance.rectTransform.sizeDelta = new Vector2(120f, 22f);
+            _wpDistance.rectTransform.anchoredPosition = new Vector2(0f, -22f);
+            var shadow = _wpDistance.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.8f); shadow.effectDistance = new Vector2(1.5f, -1.5f);
+        }
+
+        private static Sprite _diamond;
+
+        private static Sprite GetDiamond()
+        {
+            if (_diamond != null) return _diamond;
+            const int n = 32;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "MapDiamond" };
+            var px = new Color32[n * n];
+            float c = (n - 1) * 0.5f, r = n * 0.5f - 1.5f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Abs(x - c) + Mathf.Abs(y - c);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(r - d + 0.5f) * 255f));
+                }
+            tex.SetPixels32(px); tex.Apply(true);
+            _diamond = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            return _diamond;
         }
 
         private void HandleInput()
@@ -499,6 +702,90 @@ namespace Railbound.UI
             if (JUPauseGame.IsPaused) return;
             mapKey = Railbound.UI.PlayerKeys.Map;
             if (Railbound.UI.PlayerKeys.Pressed(mapKey)) ToggleFullMap();
+            if (_wantOpen) MapMouse();
+        }
+
+        // wheel zooms toward the cursor, a drag pans, a click sets the waypoint, a right click clears it; WASD still walks
+        private void MapMouse()
+        {
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            var pc = Railbound.Gameplay.LocalPlayer.Controller;
+            if (kb != null && pc != null)
+            {
+                float x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
+                float z = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
+                pc._Move(x, z, kb.leftShiftKey.isPressed);
+            }
+            if (mouse == null || _full == null) return;
+            Vector2 screen = mouse.position.ReadValue();
+            bool overMap = MouseOnMap(screen, out Vector2 mapPoint);
+
+            float wheel = mouse.scroll.ReadValue().y;
+            if (overMap && Mathf.Abs(wheel) > 0.01f) SetZoom(_zoom * (wheel > 0f ? 1.25f : 0.8f), mapPoint);
+
+            if (mouse.leftButton.wasPressedThisFrame && overMap) { _pressed = true; _dragging = false; _pressAt = _lastMouse = screen; }
+            if (_pressed && mouse.leftButton.isPressed)
+            {
+                if (!_dragging && (screen - _pressAt).sqrMagnitude > 36f) _dragging = true;
+                if (_dragging && _zoom > 1.001f)
+                {
+                    _pan -= (screen - _lastMouse) / CanvasScale() / _zoom;
+                    ClampPan();
+                }
+                _lastMouse = screen;
+            }
+            if (_pressed && mouse.leftButton.wasReleasedThisFrame)
+            {
+                if (!_dragging && overMap)
+                {
+                    Vector3 world = new Vector3(mapPoint.x / _full.ppm + _mapCenter.x, 0f, mapPoint.y / _full.ppm + _mapCenter.y);
+                    if (_waypoint.HasValue && Vector2.Distance(ToMap(_waypoint.Value, _full.ppm), mapPoint) * _zoom < 14f) ClearWaypoint();
+                    else SetWaypoint(world);
+                }
+                _pressed = _dragging = false;
+            }
+            if (mouse.rightButton.wasPressedThisFrame && overMap) ClearWaypoint();
+        }
+
+        private Camera CanvasCamera()
+        {
+            var c = _full.viewport.GetComponentInParent<Canvas>();
+            c = c != null ? c.rootCanvas : null;
+            return c == null || c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
+        }
+
+        private float CanvasScale()
+        {
+            var c = _full.viewport.GetComponentInParent<Canvas>();
+            return c != null ? Mathf.Max(0.01f, c.rootCanvas.scaleFactor) : 1f;
+        }
+
+        // the map point (map units at zoom 1, from the map centre) under a screen point
+        private bool MouseOnMap(Vector2 screen, out Vector2 mapPoint)
+        {
+            mapPoint = Vector2.zero;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_full.viewport, screen, CanvasCamera(), out Vector2 local)) return false;
+            mapPoint = local / _zoom + _pan;
+            Vector2 half = _full.viewport.sizeDelta * 0.5f;
+            return Mathf.Abs(local.x) <= half.x && Mathf.Abs(local.y) <= half.y;
+        }
+
+        private void ClampPan()
+        {
+            float limit = _full != null ? _full.viewport.sizeDelta.x * 0.5f * (1f - 1f / _zoom) : 0f;
+            _pan = new Vector2(Mathf.Clamp(_pan.x, -limit, limit), Mathf.Clamp(_pan.y, -limit, limit));
+        }
+
+        private static float GroundAt(Vector3 world)
+        {
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (t == null || t.terrainData == null) continue;
+                Vector3 o = t.transform.position, s = t.terrainData.size;
+                if (world.x >= o.x && world.x <= o.x + s.x && world.z >= o.z && world.z <= o.z + s.z) return t.SampleHeight(world) + o.y;
+            }
+            return Physics.Raycast(new Vector3(world.x, 1000f, world.z), Vector3.down, out var hit, 2000f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y : world.y;
         }
 
         private float ViewYaw()
@@ -524,9 +811,13 @@ namespace Railbound.UI
         private void PositionFull(Vector3 pp, float yaw)
         {
             _full.world.localRotation = Quaternion.identity;
-            _full.world.anchoredPosition = Vector2.zero;
+            _full.world.localScale = new Vector3(_zoom, _zoom, 1f);
+            _full.world.anchoredPosition = -_pan * _zoom;
             _full.playerArrow.anchoredPosition = ToMap(pp, _full.ppm);
             _full.playerArrow.localRotation = Quaternion.Euler(0f, 0f, -yaw);
+            float keep = 1f / _zoom;   // icons and names stay their size while the map grows
+            _full.playerArrow.localScale = new Vector3(keep, keep, 1f);
+            if (_wpFull != null) _wpFull.rectTransform.localScale = new Vector3(keep, keep, 1f);
         }
 
         private void UpdateNorth(float yaw)
@@ -704,6 +995,7 @@ namespace Railbound.UI
         {
             var rt = NewRect(name, parent);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            if (t.font == null) t.font = TMP_Settings.defaultFontAsset;   // an outline needs the font's material
             t.text = text; t.fontSize = size; t.alignment = align; t.color = col;
             t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
             t.enableWordWrapping = false; t.overflowMode = TextOverflowModes.Overflow;

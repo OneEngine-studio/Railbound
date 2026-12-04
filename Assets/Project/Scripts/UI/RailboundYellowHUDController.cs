@@ -162,6 +162,7 @@ namespace Railbound.UI
 
             // the full-screen menus of the top navigation; they go back to PLAY when they close
             Action backToPlay = () => { currentNavIndex = 0; RefreshNavTabsVisual(); };
+            PromoteHeader();   // before the menus are built: they leave out their own navigation when the header is shared
             settingsScreen = LobbyReachSettings.Find();
             if (settingsScreen != null)
             {
@@ -581,7 +582,8 @@ namespace Railbound.UI
             RefreshNavTabsVisual();
 
             if (settingsScreen != null) settingsScreen.Close();
-            // leaving a full-screen menu for another tab closes it first
+            // leaving a full-screen menu for another tab closes it first (the operator screen too: it stayed open under the others)
+            if (customizer != null && index != 1) customizer.CloseQuietly();
             for (int i = 0; i < menuScreens.Length; i++)
                 if (menuScreens[i] != null && i != index) menuScreens[i].CloseQuietly();
             if (leaderboardScreen != null) leaderboardScreen.CloseQuietly();
@@ -637,6 +639,47 @@ namespace Railbound.UI
             }
         }
 
+        // ---- the lobby shell (RB UI Kit, phase 4): one header on every tab
+        // The header (tabs, profile, coins, settings) stays on screen above the full-screen menus and the operator screen, which fade
+        // the rest of the lobby out; the server status in the footer stays too. It gets its own canvas above them and ignores the
+        // lobby's fade. The selected tab is marked by an amber bar under it (it was a white block).
+        private Transform sharedHeader;
+        private void PromoteHeader()
+        {
+            sharedHeader = FindDeep(transform, "Top_Header");
+            if (sharedHeader == null) { Debug.LogWarning("[YellowHUD] No Top_Header: each menu draws its own navigation."); return; }
+            KeepAboveMenus(sharedHeader.gameObject, true);
+            if (footerPingText != null) KeepAboveMenus(footerPingText.gameObject, false);
+            LobbyMenuScreen.SharedHeader = true;
+            if (navSelectedIndicators != null)
+                foreach (var ind in navSelectedIndicators)
+                {
+                    if (ind == null) continue;
+                    ind.color = Kit.RBTheme.Signal;
+                    ind.sprite = Kit.RBTheme.Pixel;
+                    var r = ind.rectTransform;
+                    r.anchorMin = new Vector2(0f, 0f); r.anchorMax = new Vector2(1f, 0f); r.pivot = new Vector2(0.5f, 0f);
+                    r.offsetMin = new Vector2(14f, 0f); r.offsetMax = new Vector2(-14f, 3f);
+                }
+            Debug.Log("[YellowHUD] Shared header: " + sharedHeader.name);
+        }
+
+        private static void KeepAboveMenus(GameObject go, bool clicks)
+        {
+            var c = go.GetComponent<Canvas>(); if (c == null) c = go.AddComponent<Canvas>();
+            c.overrideSorting = true; c.sortingOrder = 70;   // the menus are 60
+            if (clicks && go.GetComponent<GraphicRaycaster>() == null) go.AddComponent<GraphicRaycaster>();
+            var g = go.GetComponent<CanvasGroup>(); if (g == null) g = go.AddComponent<CanvasGroup>();
+            g.ignoreParentGroups = true; g.alpha = 1f; g.blocksRaycasts = clicks; g.interactable = clicks;
+        }
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t) { var f = FindDeep(c, name); if (f != null) return f; }
+            return null;
+        }
+
         private void RefreshNavTabsVisual()
         {
             if (navButtons == null) return;
@@ -650,7 +693,9 @@ namespace Railbound.UI
                 if (navLabels != null && i < navLabels.Length && navLabels[i] != null)
                 {
                     // MW look: the selected tab is a white block (Indicator_Selected) with dark text, the rest stay soft white
-                    navLabels[i].color = isSelected ? new Color(0.05f, 0.055f, 0.065f, 1f) : new Color(0.96f, 0.96f, 0.97f, 0.78f);
+                    // RB UI Kit: the selected tab is bright with an amber bar under it (sharedHeader); without the shell, the old white block
+                    navLabels[i].color = sharedHeader != null ? (isSelected ? Kit.RBTheme.Text : Kit.RBTheme.TextDim)
+                                       : isSelected ? new Color(0.05f, 0.055f, 0.065f, 1f) : new Color(0.96f, 0.96f, 0.97f, 0.78f);
                     navLabels[i].fontStyle = isSelected ? FontStyles.Bold : FontStyles.Normal;
                 }
             }
@@ -758,6 +803,14 @@ namespace Railbound.UI
         {
             if (deployButtonBg != null) { deployIdleSprite = deployButtonBg.sprite; deployIdleColor = deployButtonBg.color; }
             if (deployButtonLabel != null) deployIdleLabelColor = deployButtonLabel.color;
+            // RB UI Kit: DEPLOY is the lobby's one main action, amber with dark text (the label was white on a white button: unseen)
+            deployIdleColor = Kit.RBTheme.Signal;
+            deployIdleLabelColor = Kit.RBTheme.OnSignal;
+            if (deployButtonLabel != null)
+            {
+                deployButtonLabel.gameObject.SetActive(true); deployButtonLabel.enabled = true;
+                deployButtonLabel.characterSpacing = 8f; deployButtonLabel.fontStyle = FontStyles.Bold;
+            }
             if (modeSubtitleText != null) { idleSubtitle = modeSubtitleText.text; idleSubtitleColor = modeSubtitleText.color; }
             if (deployButton != null)
             {
@@ -976,17 +1029,10 @@ namespace Railbound.UI
 
             if (deployButtonBg != null)
             {
-                if (busy)
-                {
-                    var chip = Resources.Load<Sprite>("HUD/Hud_Chip");
-                    if (chip != null) deployButtonBg.sprite = chip;
-                    deployButtonBg.color = new Color(1f, 1f, 1f, 0.92f);
-                }
-                else
-                {
-                    deployButtonBg.sprite = deployIdleSprite;
-                    deployButtonBg.color = deployState == DeployState.Failed ? new Color(1f, 0.55f, 0.52f, 1f) : deployIdleColor;
-                }
+                // searching: ink (the label says CANCEL); failed: danger red (RETRY); ready: amber
+                deployButtonBg.sprite = deployIdleSprite;
+                deployButtonBg.color = busy ? Kit.RBTheme.WithAlpha(Kit.RBTheme.InkHover, 1f)
+                                     : deployState == DeployState.Failed ? Kit.RBTheme.Danger : deployIdleColor;
             }
 
             if (deployButtonLabel != null)
@@ -994,13 +1040,17 @@ namespace Railbound.UI
                 switch (deployState)
                 {
                     case DeployState.Idle: deployButtonLabel.text = "DEPLOY"; deployButtonLabel.color = deployIdleLabelColor; break;
-                    case DeployState.Deploying: deployButtonLabel.text = "CANCEL"; deployButtonLabel.color = TextPrimary; break;
-                    case DeployState.Loading: deployButtonLabel.text = "LOADING..."; deployButtonLabel.color = Dim; break;
-                    case DeployState.Failed: deployButtonLabel.text = "RETRY"; deployButtonLabel.color = deployIdleLabelColor; break;
+                    case DeployState.Deploying: deployButtonLabel.text = "CANCEL"; deployButtonLabel.color = Kit.RBTheme.Text; break;
+                    case DeployState.Loading: deployButtonLabel.text = "LOADING..."; deployButtonLabel.color = Kit.RBTheme.TextDim; break;
+                    case DeployState.Failed: deployButtonLabel.text = "RETRY"; deployButtonLabel.color = Kit.RBTheme.Text; break;
                 }
             }
 
-            if (playTriangle != null) playTriangle.gameObject.SetActive(!busy);
+            if (playTriangle != null)
+            {
+                playTriangle.gameObject.SetActive(!busy);
+                foreach (var g in playTriangle.GetComponentsInChildren<Graphic>(true)) g.color = Kit.RBTheme.OnSignal;   // dark on amber
+            }
             if (keyHintRoot != null) keyHintRoot.gameObject.SetActive(deployState != DeployState.Loading);
             if (keyHintText != null) keyHintText.text = deployState == DeployState.Deploying ? "ESC" : "SPACE";
             if (deployButton != null) deployButton.interactable = deployState != DeployState.Loading;
@@ -1110,9 +1160,23 @@ namespace Railbound.UI
             return t;
         }
 
+        // The footer status is right-aligned at the screen edge, where development builds draw their "Development Build" mark:
+        // keep it on one line and, in those builds, clear of the mark.
+        private bool footerFitted;
+        private void FitFooterPing()
+        {
+            if (footerFitted || footerPingText == null) return;
+            footerFitted = true;
+            footerPingText.enableWordWrapping = false;
+            footerPingText.overflowMode = TextOverflowModes.Overflow;
+            footerPingText.alignment = TextAlignmentOptions.Right;
+            if (Debug.isDebugBuild) footerPingText.rectTransform.anchoredPosition += new Vector2(-170f, 0f);
+        }
+
         // Real backend ping for the footer chip (Nakama health endpoint).
         private IEnumerator PingRoutine()
         {
+            FitFooterPing();
             var wait = new WaitForSecondsRealtime(10f);
             while (true)
             {

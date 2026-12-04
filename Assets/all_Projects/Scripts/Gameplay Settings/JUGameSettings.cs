@@ -43,6 +43,7 @@ namespace JUTPS.GameSettings
             {
                 value = Mathf.Clamp(value, 0.1f, 1f);
                 PlayerPrefs.SetFloat(GRAPHICS_RENDER_SCALE_KEY, value);
+                if (Screen.resolutions.Length == 0) return;   // Railbound: a headless server has no screen (this threw on every start)
 
                 Resolution biggestResolution = Screen.resolutions[Screen.resolutions.Length - 1];
                 Resolution currentResolution = Screen.currentResolution;

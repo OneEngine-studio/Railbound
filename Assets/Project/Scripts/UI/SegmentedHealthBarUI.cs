@@ -10,7 +10,7 @@ using Railbound.Gameplay;
 namespace Railbound.UI
 {
     /// <summary>
-    /// Displays player health as a 7-slot segmented bar alongside the medkit counter (+ 2:),
+    /// Displays player health as a 7-slot segmented bar alongside the medkit counter (+ x2),
     /// matching the tactical HUD design from the user's reference image.
     /// Replaces the legacy continuous health slider in JUTPS User Interface.
     /// </summary>
@@ -137,7 +137,7 @@ namespace Railbound.UI
             int count = medkitSystem != null ? medkitSystem.CurrentMedkits : 2;
             _cachedMedkits = count;
 
-            string textStr = $"{count}:";
+            string textStr = "x" + count;   // read as "medkits x2" (it was "2:")
 
             if (medkitCountText != null)
             {
@@ -298,7 +298,7 @@ namespace Railbound.UI
             var textObj = new GameObject("Text_Count", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text), typeof(Outline));
             textObj.transform.SetParent(medkitGroupObj.transform, false);
             var textRect = textObj.GetComponent<RectTransform>();
-            textRect.sizeDelta = new Vector2(28f, 24f);
+            textRect.sizeDelta = new Vector2(40f, 24f);
 
             medkitCountText = textObj.GetComponent<Text>();
             try
@@ -310,7 +310,7 @@ namespace Railbound.UI
             {
                 medkitCountText.font = Resources.FindObjectsOfTypeAll<Font>().Length > 0 ? Resources.FindObjectsOfTypeAll<Font>()[0] : null;
             }
-            medkitCountText.text = "2:";
+            medkitCountText.text = "x2";
             medkitCountText.fontSize = 18;
             medkitCountText.fontStyle = FontStyle.Bold;
             medkitCountText.alignment = TextAnchor.MiddleLeft;

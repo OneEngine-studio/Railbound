@@ -67,7 +67,7 @@ namespace Railbound.UI
 
             seasonText = LabelL(s, "SEASON XP", 14, false, Dim, -560f, 40f, 400f);
             var track0 = Img("XpTrack", s, new Color(1f, 1f, 1f, 0.12f)); Place(track0.rectTransform, new Vector2(-560f + 300f, 4f), new Vector2(600f, 14f));
-            xpFill = Img("XpFill", track0.rectTransform, Color.white);
+            xpFill = Img("XpFill", track0.rectTransform, Accent);
             var xf = xpFill.rectTransform; xf.anchorMin = Vector2.zero; xf.anchorMax = new Vector2(0f, 1f); xf.offsetMin = xf.offsetMax = Vector2.zero;
             xpText = LabelL(s, "", 16, true, Dim, -560f, -30f, 600f);
             stateText = LabelR(s, "", 13, true, Faint, 60f, -30f, 380f);
@@ -128,7 +128,7 @@ namespace Railbound.UI
             var line = Img("Line", content, new Color(1f, 1f, 1f, 0.1f));
             var lr = line.rectTransform; lr.anchorMin = lr.anchorMax = new Vector2(0f, 0.5f); lr.pivot = new Vector2(0f, 0.5f);
             lr.anchoredPosition = new Vector2(8f + ColW * 0.5f, 262f); lr.sizeDelta = new Vector2(ColW * (count - 1), 4f);
-            progressFill = Img("Fill", content, Color.white);
+            progressFill = Img("Fill", content, Accent);
             var pr = progressFill.rectTransform; pr.anchorMin = pr.anchorMax = new Vector2(0f, 0.5f); pr.pivot = new Vector2(0f, 0.5f);
             pr.anchoredPosition = new Vector2(8f + ColW * 0.5f, 262f); pr.sizeDelta = new Vector2(0f, 4f);
 
@@ -161,7 +161,7 @@ namespace Railbound.UI
             BuildCard(col, new Vector2(0f, -136f), ui.premium, true, milestone, out ui.premiumFoot, out ui.premiumLabel, out _);
 
             // a claim button over the free card's foot (shown only for reached, unclaimed coin tiers)
-            var claimBg = Img("Claim", ui.freeCard.rectTransform, Color.white);
+            var claimBg = Img("Claim", ui.freeCard.rectTransform, Accent);   // a reward to claim: the amber action
             Place(claimBg.rectTransform, new Vector2(0f, -88f), new Vector2(CardW - 12f, 34f));
             claimBg.raycastTarget = true;
             ui.claimGlow = Img("Glow", ui.freeCard.rectTransform, new Color(1f, 1f, 1f, 0f));
@@ -172,7 +172,7 @@ namespace Railbound.UI
             var cc = ui.claim.colors; cc.highlightedColor = new Color(0.85f, 0.85f, 0.85f, 1f); cc.pressedColor = new Color(0.65f, 0.65f, 0.65f, 1f); cc.fadeDuration = 0.06f; ui.claim.colors = cc;
             ui.claim.onClick.AddListener(() => Claim(tier));
             UIFeedback.Attach(claimBg.gameObject, 1.04f).silentClick = true;
-            var cl = LabelC(claimBg.rectTransform, "CLAIM", 15, true, Color.black, Vector2.zero, new Vector2(CardW - 20f, 28f));
+            var cl = LabelC(claimBg.rectTransform, "CLAIM", 15, true, Kit.RBTheme.OnSignal, Vector2.zero, new Vector2(CardW - 20f, 28f));
             cl.characterSpacing = 6f;
 
             LabelC(col, N(XpPerTier) + " XP", 12, false, Faint, new Vector2(0f, -284f), new Vector2(ColW, 20f));
@@ -279,8 +279,9 @@ namespace Railbound.UI
                 bool reached = ui.tier <= current, isCurrent = ui.tier == current, claimed = PlayerProgression.TierClaimed(ui.tier);
                 bool canClaim = Claimable(ui) && online;
                 if (Claimable(ui)) claimable++;
-                ui.chip.color = isCurrent ? Color.white : (reached ? new Color(1f, 1f, 1f, 0.5f) : new Color(0.14f, 0.15f, 0.17f, 1f));
-                ui.chipLabel.color = isCurrent || reached ? Color.black : Color.white;
+                // your tier is amber, the ones you passed dim white, the rest ink
+                ui.chip.color = isCurrent ? Accent : (reached ? new Color(1f, 1f, 1f, 0.5f) : new Color(0.14f, 0.15f, 0.17f, 1f));
+                ui.chipLabel.color = isCurrent ? Kit.RBTheme.OnSignal : reached ? Color.black : Color.white;
                 ui.freeCard.color = isCurrent ? PanelHi : Panel;
 
                 ui.claim.gameObject.SetActive(canClaim && pendingTier != ui.tier && pendingTier != -1);
@@ -301,8 +302,8 @@ namespace Railbound.UI
             bool busy = pendingTier != 0;
             claimAll.interactable = claimable > 0 && online && !busy;
             claimAllLabel.text = busy ? "CLAIMING" : claimable > 0 ? "CLAIM ALL  (" + claimable + ")" : "ALL CLAIMED";
-            claimAll.GetComponent<Image>().color = claimAll.interactable ? Color.white : new Color(1f, 1f, 1f, 0.1f);
-            claimAllLabel.color = claimAll.interactable ? Color.black : Dim;
+            claimAll.GetComponent<Image>().color = claimAll.interactable ? Accent : new Color(1f, 1f, 1f, 0.1f);
+            claimAllLabel.color = claimAll.interactable ? Kit.RBTheme.OnSignal : Dim;
 
             if (scrollToCurrent)
             {
@@ -443,7 +444,7 @@ namespace Railbound.UI
             foreach (var ui in tiers)
             {
                 SetOutline(ui.freeOutline, new Color(1f, 1f, 1f, ui.tier == current ? 0.45f + 0.45f * pulse : 0f));
-                if (ui.claim.gameObject.activeSelf) ui.claimGlow.color = new Color(1f, 1f, 1f, 0.12f + 0.2f * pulse);
+                if (ui.claim.gameObject.activeSelf) ui.claimGlow.color = new Color(Accent.r, Accent.g, Accent.b, 0.12f + 0.2f * pulse);   // claimable tiles pulse amber
                 else ui.claimGlow.color = new Color(1f, 1f, 1f, 0f);
             }
 

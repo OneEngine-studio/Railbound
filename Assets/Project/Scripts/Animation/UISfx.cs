@@ -16,16 +16,20 @@ namespace Railbound.UI.Anim
         private static AudioSource _source;
         private static AudioClip _proceduralClick;
 
+        // one set of interface sounds for the whole game (docs/aaa-ui-plan.md, phase 6): these forward to Railbound.UI.UISfx, the
+        // recorded clips every other button plays; the synthesized click is only the fallback when those clips are missing
         public static void PlayClick()
         {
             if (!Application.isPlaying || Muted) return;
+            if (clickClip == null && Railbound.UI.UISfx.Clip(Railbound.UI.UISfx.Kind.Click) != null) { Railbound.UI.UISfx.Play(Railbound.UI.UISfx.Kind.Click); return; }
             var clip = clickClip != null ? clickClip : (_proceduralClick != null ? _proceduralClick : _proceduralClick = BuildClick());
             Source().PlayOneShot(clip, Volume);
         }
 
         public static void PlayHover()
         {
-            if (!Application.isPlaying || Muted || hoverClip == null) return;
+            if (!Application.isPlaying || Muted) return;
+            if (hoverClip == null) { Railbound.UI.UISfx.Play(Railbound.UI.UISfx.Kind.Hover); return; }
             Source().PlayOneShot(hoverClip, Volume * 0.4f);
         }
 

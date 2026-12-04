@@ -36,10 +36,12 @@ namespace Railbound.UI
         }
 
         // ---------------- palette ----------------
-        private static readonly Color Ink = new Color(0f, 0f, 0f, 0.55f);
-        private static readonly Color Line = new Color(1f, 1f, 1f, 0.20f);
-        private static readonly Color Dim = new Color(1f, 1f, 1f, 0.45f);
-        private static readonly Color Low = new Color(1f, 0.36f, 0.31f, 1f);
+        // the RB UI Kit's colours (docs/aaa-ui-plan.md): ink panels, dim labels, danger for low / empty, amber for READY
+        private static readonly Color Ink = Kit.RBTheme.Ink;
+        private static readonly Color Line = Kit.RBTheme.Line;
+        private static readonly Color Dim = Kit.RBTheme.TextDim;
+        private static readonly Color Low = Kit.RBTheme.Danger;
+        private static readonly Color Ready = Kit.RBTheme.Signal;
 
         // ---------------- state ----------------
         private Canvas canvas;
@@ -174,7 +176,7 @@ namespace Railbound.UI
             int lead = 0; while (lead < 2 && padded[lead] == '0') lead++;
             string dimHex = ColorUtility.ToHtmlStringRGBA(new Color(c.r, c.g, c.b, c.a * 0.35f));
             string reserveHex = ColorUtility.ToHtmlStringRGBA(reserve == 0 ? Low : Dim);
-            ammoMag.text = (lead > 0 ? "<color=#" + dimHex + ">" + padded.Substring(0, lead) + "</color>" + padded.Substring(lead) : padded)
+            ammoMag.text = "<mspace=0.56em>" + (lead > 0 ? "<color=#" + dimHex + ">" + padded.Substring(0, lead) + "</color>" + padded.Substring(lead) : padded) + "</mspace>"
                 + "<size=44%><color=#" + reserveHex + ">/" + reserve + "</color></size>";
             ammoMag.color = c;
             stateText.text = mag == 0 ? (reserve == 0 ? "NO AMMO" : "RELOADING") : "";
@@ -247,7 +249,7 @@ namespace Railbound.UI
             int lead = 0; while (lead < 2 && padded[lead] == '0') lead++;
             string dimHex = ColorUtility.ToHtmlStringRGBA(new Color(c.r, c.g, c.b, c.a * 0.35f));
             string reserveHex = ColorUtility.ToHtmlStringRGBA((!inf && reserve == 0) ? Low : Dim);
-            ammoMag.text = (lead > 0 ? "<color=#" + dimHex + ">" + padded.Substring(0, lead) + "</color>" + padded.Substring(lead) : padded)
+            ammoMag.text = "<mspace=0.56em>" + (lead > 0 ? "<color=#" + dimHex + ">" + padded.Substring(0, lead) + "</color>" + padded.Substring(lead) : padded) + "</mspace>"
                 + "<size=44%><color=#" + reserveHex + ">" + (inf ? "/∞" : "/" + reserve) + "</color></size>";
             ammoMag.color = c;
 
@@ -307,9 +309,9 @@ namespace Railbound.UI
                     medkitTile.icon.color = c > 0 ? Color.white : Dim;
                     medkitTile.key.text = KeyLabel(medkit.healKey);
                     medkitTile.cooldown.fillAmount = 0f;
-                    medkitTile.caption.text = c > 0 ? "READY" : "EMPTY";
-                    medkitTile.caption.color = c > 0 ? Dim : Low;
-                    medkitTile.border.Set(c > 0 ? new Color(1, 1, 1, 0.5f) : Line);
+                    medkitTile.caption.text = c > 0 ? "" : "EMPTY";   // ready shows as the amber frame, not a word
+                    medkitTile.caption.color = Low;
+                    medkitTile.border.Set(c > 0 ? Ready : Line);
                 }
             }
             // sonar
@@ -325,9 +327,9 @@ namespace Railbound.UI
                     sonarTile.icon.color = ready ? Color.white : Dim;
                     sonarTile.key.text = KeyLabel(sonar.triggerKey);
                     sonarTile.cooldown.fillAmount = sonar.cooldown > 0f ? Mathf.Clamp01(cd / sonar.cooldown) : 0f;
-                    sonarTile.caption.text = ch <= 0 ? "EMPTY" : cd > 0.01f ? Mathf.CeilToInt(cd) + "s" : "READY";
+                    sonarTile.caption.text = ch <= 0 ? "EMPTY" : cd > 0.01f ? Mathf.CeilToInt(cd) + "s" : "";
                     sonarTile.caption.color = ch <= 0 ? Low : Dim;
-                    sonarTile.border.Set(ready ? new Color(1, 1, 1, 0.5f) : Line);
+                    sonarTile.border.Set(ready ? Ready : Line);
                 }
             }
             ShowKeyCaps(medkitTile); ShowKeyCaps(sonarTile); ShowKeyCaps(throwTile);
@@ -352,7 +354,7 @@ namespace Railbound.UI
                     throwTile.caption.text = throwCount > 0 ? "" : "EMPTY";
                     throwTile.caption.color = Low;
                     throwTile.cooldown.fillAmount = 0f;
-                    throwTile.border.Set(throwCount > 0 ? new Color(1, 1, 1, 0.5f) : Line);
+                    throwTile.border.Set(throwCount > 0 ? Ready : Line);
                 }
             }
         }
@@ -396,6 +398,7 @@ namespace Railbound.UI
             ammoGroup = ammoRoot.gameObject.AddComponent<CanvasGroup>(); ammoGroup.alpha = 0f;
             ammoMag = NewText("Magazine", ammoRoot, "000", 64, fontBold, Color.white, 1, TextAlignmentOptions.BottomRight);
             ammoMag.richText = true;
+            ammoMag.fontSharedMaterial = Kit.RBWidgets.ShadowMaterial(ammoMag.font);   // readable over bright ground
             var mr = ammoMag.rectTransform; mr.anchorMin = new Vector2(1, 0); mr.anchorMax = new Vector2(1, 0); mr.pivot = new Vector2(1, 0); mr.anchoredPosition = new Vector2(0, 0); mr.sizeDelta = new Vector2(320, 70);
             stateText = NewText("State", ammoRoot, "", 18, fontBold, Low, 6, TextAlignmentOptions.BottomLeft);
             var st = stateText.rectTransform; st.anchorMin = st.anchorMax = new Vector2(0, 0); st.pivot = new Vector2(0, 0); st.anchoredPosition = new Vector2(0, 14); st.sizeDelta = new Vector2(200, 26);
@@ -424,8 +427,9 @@ namespace Railbound.UI
             var box = NewRect("Box", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(86, 86));
             t.border = Panel(box, Ink, Line);
             t.icon = NewImage("Icon", box, icon, Color.white); t.icon.preserveAspect = true; if (silhouette != null) t.icon.material = silhouette; Stretch(t.icon.rectTransform, 16, 16, 16, 16);
-            t.cooldown = NewImage("Cooldown", box, px, new Color(0, 0, 0, 0.62f)); Stretch(t.cooldown.rectTransform, 1, 1, 1, 1);
-            t.cooldown.type = Image.Type.Filled; t.cooldown.fillMethod = Image.FillMethod.Vertical; t.cooldown.fillOrigin = 1; t.cooldown.fillAmount = 0f;
+            t.cooldown = NewImage("Cooldown", box, px, new Color(0.04f, 0.05f, 0.06f, 0.72f)); Stretch(t.cooldown.rectTransform, 1, 1, 1, 1);
+            // a dial that unwinds clockwise from the top as the cooldown runs out
+            t.cooldown.type = Image.Type.Filled; t.cooldown.fillMethod = Image.FillMethod.Radial360; t.cooldown.fillOrigin = (int)Image.Origin360.Top; t.cooldown.fillClockwise = false; t.cooldown.fillAmount = 0f;
             t.count = NewText("Count", box, "0", 20, fontBold, Color.white, 0, TextAlignmentOptions.TopRight);
             var cr = t.count.rectTransform; cr.anchorMin = cr.anchorMax = new Vector2(1, 1); cr.pivot = new Vector2(1, 1); cr.anchoredPosition = new Vector2(-7, -4); cr.sizeDelta = new Vector2(40, 26);
             // key cap + caption under the tile

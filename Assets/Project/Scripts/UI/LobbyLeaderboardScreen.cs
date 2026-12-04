@@ -165,11 +165,7 @@ namespace Railbound.UI
 
         private void MarkScopes()
         {
-            for (int i = 0; i < 3; i++)
-            {
-                scopeBg[i].color = i == scope ? Color.white : PanelHi;
-                scopeLabel[i].color = i == scope ? Color.black : Dim;
-            }
+            MarkTabs(scopeBg, scopeLabel, scope);   // amber underline, as every lobby tab
         }
 
         // ---------------- loading ----------------

@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 namespace Railbound.Feel
 {
     /// <summary>
-    /// Small camera reactions on top of whichever camera controller runs: a dip when the player lands, a wider view while sprinting
-    /// and a shake for an explosion nearby. The dip and shake move the camera only while it renders and are undone right after, so
+    /// Small camera reactions on top of whichever camera controller runs: a dip when the player lands, a wider view while sprinting,
+    /// a kick when the player fires, and a shake for an explosion, a crash or a bullet passing close. The dip, kick and shake move the camera only while it renders and are undone right after, so
     /// the camera controllers and aiming never see them.
     /// </summary>
     public static class CameraFeel
@@ -20,6 +20,8 @@ namespace Railbound.Feel
 
         private static float dipStart = -10f, dipStrength, shakeStart = -10f, shakeStrength;
         private static float sprintFov, sprintTarget, fovTime;
+        private const float KickSeconds = 0.14f;
+        private static float kickStart = -10f, kickDegrees;
         private static Camera moved;
         private static Vector3 savedPosition;
         private static Quaternion savedRotation;
@@ -36,13 +38,38 @@ namespace Railbound.Feel
             }
         }
 
-        public static void SetSprinting(bool sprinting) => sprintTarget = sprinting ? SprintFov : 0f;
+        /// <summary>Test aid: kicks, flybys and shakes since start.</summary>
+        public static int Kicks { get; private set; }
+        public static int Flybys { get; private set; }
+        public static int Shakes { get; private set; }
+
+        /// <summary>The player's weapon fired: the picture jumps up by <paramref name="degrees"/> and settles at once.</summary>
+        // REDUCE MOTION (settings) damps every camera move to a third
+        private static float Motion => Railbound.UI.Kit.RBTheme.ReduceMotion ? 0.3f : 1f;
+
+        public static void Kick(float degrees)
+        {
+            kickStart = Time.unscaledTime;
+            kickDegrees = Mathf.Clamp(degrees, 0f, 2f) * Motion;
+            Kicks++;
+        }
+
+        /// <summary>Someone else's bullet passed close to the camera.</summary>
+        public static void Flyby()
+        {
+            Flybys++;
+            if (Time.unscaledTime - shakeStart < ShakeSeconds * 0.5f && shakeStrength > 0.25f) return;   // a bigger shake is running
+            shakeStart = Time.unscaledTime;
+            shakeStrength = 0.22f * Motion;
+        }
+
+        public static void SetSprinting(bool sprinting) => sprintTarget = sprinting && Motion >= 1f ? SprintFov : 0f;
 
         /// <summary>The player landed; <paramref name="strength"/> 0..1 by how hard.</summary>
         public static void Land(float strength)
         {
             dipStart = Time.unscaledTime;
-            dipStrength = Mathf.Clamp01(strength);
+            dipStrength = Motion >= 1f ? Mathf.Clamp01(strength) : 0f;
         }
 
         /// <summary>Something went off at <paramref name="position"/>; felt within <paramref name="radius"/> metres of the camera.</summary>
@@ -53,7 +80,8 @@ namespace Railbound.Feel
             float s = 1f - Vector3.Distance(cam.transform.position, position) / radius;
             if (s <= 0f) return;
             shakeStart = Time.unscaledTime;
-            shakeStrength = Mathf.Clamp01(s * s + 0.15f);
+            shakeStrength = Mathf.Clamp01(s * s + 0.15f) * Motion;
+            Shakes++;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -72,7 +100,9 @@ namespace Railbound.Feel
             float now = Time.unscaledTime;
             float dip = (now - dipStart) / DipSeconds, shake = (now - shakeStart) / ShakeSeconds;
             bool dipping = dip >= 0f && dip < 1f, shaking = shake >= 0f && shake < 1f;
-            if (!dipping && !shaking) return;
+            float kick = (now - kickStart) / KickSeconds;
+            bool kicking = kick >= 0f && kick < 1f;
+            if (!dipping && !shaking && !kicking) return;
 
             var t = cam.transform;
             moved = cam;
@@ -84,6 +114,7 @@ namespace Railbound.Feel
                 t.position += Vector3.down * (MaxDipMetres * k);
                 t.rotation *= Quaternion.Euler(MaxDipDegrees * k, 0f, 0f);
             }
+            if (kicking) t.rotation *= Quaternion.Euler(-kickDegrees * (1f - kick) * (1f - kick), 0f, 0f);
             if (shaking)
             {
                 float k = (1f - shake) * (1f - shake) * shakeStrength * MaxShakeDegrees;
