@@ -68,28 +68,52 @@ namespace Railbound.UI
 
                 if (cam != null && model != null)
                 {
-                    // the stage camera moves in for one shot and goes straight back (the Store covers the screen meanwhile)
-                    var t = cam.transform;
-                    Vector3 p = t.position; Quaternion q = t.rotation;
-                    float fov = cam.fieldOfView; var target = cam.targetTexture;
+                    // a copy of the stage camera (its settings and volumes) takes the shot: the live camera is never touched, and the
+                    // copy renders several frames at this size so its exposure history settles (a single render came out black)
+                    var shot = ShotCamera(cam);
                     Frame(model, aspect, out Vector3 shotPos, out Quaternion shotRot, out string how);
-                    t.SetPositionAndRotation(shotPos, shotRot);
-                    cam.fieldOfView = 22f;
-                    cam.targetTexture = rt;
-                    cam.aspect = aspect;
-                    cam.Render();
-                    cam.targetTexture = target;
-                    cam.ResetAspect();
-                    cam.fieldOfView = fov;
-                    t.SetPositionAndRotation(p, q);
+                    shot.transform.SetPositionAndRotation(shotPos, shotRot);
+                    shot.fieldOfView = 22f;
+                    shot.targetTexture = rt;
+                    shot.aspect = aspect;
+                    for (int k = 0; k < 8; k++) { shot.Render(); yield return null; if (model == null) break; }
+                    shot.targetTexture = null;
                     Rendered++;
-                    Debug.Log($"[Portraits] operator {index} ({op.displayName}): {how}");
+                    Debug.Log($"[Portraits] operator {index} ({op.displayName}): {how}, mean {Mean(rt):0.000}");
                 }
                 if (model != null) Destroy(model);
                 if (current != null) current.SetActive(currentWasActive);
                 yield return null;
             }
             working = false;
+        }
+
+        private Camera shotCam;
+        private Camera ShotCamera(Camera stage)
+        {
+            if (shotCam != null) return shotCam;
+            var go = Instantiate(stage.gameObject, transform);
+            go.name = "Portrait Camera";
+            go.tag = "Untagged";   // not a second MainCamera
+            foreach (Transform c in go.transform) Destroy(c.gameObject);
+            foreach (var comp in go.GetComponents<Component>())
+                if (!(comp is Transform) && !(comp is Camera) && comp.GetType().Name != "HDAdditionalCameraData") Destroy(comp);
+            shotCam = go.GetComponent<Camera>();
+            shotCam.enabled = false;
+            return shotCam;
+        }
+
+        // average brightness of the shot, for the log (0 = black)
+        private static float Mean(RenderTexture rt)
+        {
+            var was = RenderTexture.active; RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply(false);
+            RenderTexture.active = was;
+            float sum = 0f; var px = tex.GetPixels32();
+            for (int i = 0; i < px.Length; i += 7) sum += (px[i].r + px[i].g + px[i].b) / (3f * 255f);
+            Destroy(tex);
+            return sum / Mathf.Max(1, px.Length / 7);
         }
 
         // head and shoulders, from in front of the model: framed on the head bone when there is one, on the body's bounds otherwise
