@@ -134,7 +134,7 @@ Switching tabs closes the previous screen for good (B1).
 | 2 | HUD: top strip, compass, minimap, vitals, weapon card, abilities, kill feed, toasts (done, 67590673..5358f3c8: ping, armor and fx tests; toasts seen in the armor test's log) | `-uisurvey` + combat test aids |
 | 3 | HUD: full map, death, spectate, results (done, 1c00adbf + a4c3f192: `-matchscreens` and standings tests); pause is the Reach pack's scene UI, moved to phase 6 | map / standings tests |
 | 4 | Lobby shell (top bar, footer, tab switching) (done, b07d9907 + a37163f3: the scene's Top_Header kept above every tab, amber tab underline, key-cap footers, server status kept) | `-lobbytour` |
-| 5 | Lobby screens: PLAY, OPERATORS, BATTLE PASS, STORE, then the rest | `-lobbytour` |
+| 5 | Lobby screens: PLAY, OPERATORS, BATTLE PASS, STORE, then the rest (done, faf6609a..bccfad90: amber DEPLOY, kit menus and tabs, Battle Pass amber, Store portraits shot on the lobby stage) | `-lobbytour` |
 | 6 | Motion and sound pass, reduce-motion and UI-scale settings | play test by you |
 
 Each phase is built and screenshotted locally before the next; nothing is deployed until you say so.
