@@ -82,9 +82,13 @@ namespace Railbound.UI.Kit
         public const float EdgeAccent = 2f;   // the amber edge of a selected panel
 
         public const float FastSeconds = 0.12f, PanelSeconds = 0.22f, SlowSeconds = 0.3f;
-        public const string ReduceMotionPref = "RB_ReduceMotion";
-        /// <summary>The player asked for less motion: panels and numbers change at once, nothing pulses.</summary>
-        public static bool ReduceMotion => PlayerPrefs.GetInt(ReduceMotionPref, 0) == 1;
+        // the INTERFACE settings (PlayerSettingsWiring): saved as the settings menu saves its switches and sliders
+        public const string ReduceMotionPref = "RB_ReduceMotion", HudScalePref = "RB_HudScale";
+        public const float HudScaleMin = 0.8f, HudScaleMax = 1.2f;
+        /// <summary>The player asked for less motion: panels and numbers change at once, nothing pulses, the camera barely shakes.</summary>
+        public static bool ReduceMotion => PlayerPrefs.GetString("Switch_" + ReduceMotionPref, "false") == "true";
+        /// <summary>How large the match HUD is drawn (1 = the reference size).</summary>
+        public static float HudScale => Mathf.Clamp(PlayerPrefs.GetFloat("Slider_" + HudScalePref, 1f), HudScaleMin, HudScaleMax);
 
         // ------------------------------------------------------------------ shared sprites
         private static Sprite pixel, fadeDown, fadeRight;

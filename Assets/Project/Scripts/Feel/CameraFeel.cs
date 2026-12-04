@@ -44,10 +44,13 @@ namespace Railbound.Feel
         public static int Shakes { get; private set; }
 
         /// <summary>The player's weapon fired: the picture jumps up by <paramref name="degrees"/> and settles at once.</summary>
+        // REDUCE MOTION (settings) damps every camera move to a third
+        private static float Motion => Railbound.UI.Kit.RBTheme.ReduceMotion ? 0.3f : 1f;
+
         public static void Kick(float degrees)
         {
             kickStart = Time.unscaledTime;
-            kickDegrees = Mathf.Clamp(degrees, 0f, 2f);
+            kickDegrees = Mathf.Clamp(degrees, 0f, 2f) * Motion;
             Kicks++;
         }
 
@@ -57,16 +60,16 @@ namespace Railbound.Feel
             Flybys++;
             if (Time.unscaledTime - shakeStart < ShakeSeconds * 0.5f && shakeStrength > 0.25f) return;   // a bigger shake is running
             shakeStart = Time.unscaledTime;
-            shakeStrength = 0.22f;
+            shakeStrength = 0.22f * Motion;
         }
 
-        public static void SetSprinting(bool sprinting) => sprintTarget = sprinting ? SprintFov : 0f;
+        public static void SetSprinting(bool sprinting) => sprintTarget = sprinting && Motion >= 1f ? SprintFov : 0f;
 
         /// <summary>The player landed; <paramref name="strength"/> 0..1 by how hard.</summary>
         public static void Land(float strength)
         {
             dipStart = Time.unscaledTime;
-            dipStrength = Mathf.Clamp01(strength);
+            dipStrength = Motion >= 1f ? Mathf.Clamp01(strength) : 0f;
         }
 
         /// <summary>Something went off at <paramref name="position"/>; felt within <paramref name="radius"/> metres of the camera.</summary>
@@ -77,7 +80,7 @@ namespace Railbound.Feel
             float s = 1f - Vector3.Distance(cam.transform.position, position) / radius;
             if (s <= 0f) return;
             shakeStart = Time.unscaledTime;
-            shakeStrength = Mathf.Clamp01(s * s + 0.15f);
+            shakeStrength = Mathf.Clamp01(s * s + 0.15f) * Motion;
             Shakes++;
         }
 

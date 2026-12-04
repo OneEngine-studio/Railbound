@@ -16,6 +16,19 @@ namespace Railbound.UI.Hud
     {
         private string dir;
         private float killAfter = -1f;
+        private static bool scaleSet, hadScale;
+        private static float oldScale = 1f;
+
+        private static void RestoreScale()
+        {
+            if (!scaleSet) return;
+            string k = "Slider_" + Kit.RBTheme.HudScalePref;
+            if (hadScale) PlayerPrefs.SetFloat(k, oldScale); else PlayerPrefs.DeleteKey(k);
+            PlayerPrefs.Save();
+            scaleSet = false;
+        }
+
+        private void OnApplicationQuit() { RestoreScale(); }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -25,6 +38,13 @@ namespace Railbound.UI.Hud
             for (int i = 0; i < a.Length - 1; i++)
             {
                 if (a[i] == "-matchscreens") d = a[i + 1];
+                if (a[i] == "-hudscale" && float.TryParse(a[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float hs))
+                {
+                    // test the HUD SCALE setting; the player's own value is put back at the end (the settings are shared with the game)
+                    string k = "Slider_" + Kit.RBTheme.HudScalePref;
+                    hadScale = PlayerPrefs.HasKey(k); oldScale = PlayerPrefs.GetFloat(k, 1f);
+                    PlayerPrefs.SetFloat(k, hs); scaleSet = true;
+                }
                 if (a[i] == "-matchscreens-kill") float.TryParse(a[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out kill);
             }
             if (d == null && kill < 0f) return;
@@ -93,6 +113,7 @@ namespace Railbound.UI.Hud
             {
                 pause.OpenPauseMenu();
                 yield return new WaitForSecondsRealtime(1.5f);
+                Debug.Log($"[MatchScreens] pause menu styled {Kit.RBPauseStyle.Styled > 0}; HUD scale {Kit.RBHudScale.Applied:0.00} on {Kit.RBHudScale.Canvases} canvases");
                 yield return Shot("2_pause");
                 pause.ClosePauseMenu();
                 yield return new WaitForSecondsRealtime(1f);
@@ -111,6 +132,7 @@ namespace Railbound.UI.Hud
                 Debug.Log("[MatchScreens] spectating " + (BRMatchHUD.Spectated != null ? BRMatchHUD.Spectated.name : "nobody"));
                 yield return Shot("4_spectate");
             }
+            RestoreScale();
             Debug.Log("[MatchScreens] DONE");
         }
     }

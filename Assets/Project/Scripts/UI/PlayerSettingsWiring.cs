@@ -101,6 +101,14 @@ namespace Railbound.UI
                 row => Switch(row, CrosshairSettings.DotKey, true)), ref at);
             Place(Copy(toggle, "Damage Numbers", "DAMAGE NUMBERS", "Show how much damage each of your hits does, where it lands. Gold for a headshot.",
                 row => Switch(row, CrosshairSettings.NumbersKey, false)), ref at);
+
+            // interface: the match HUD's size, and less motion for players who want it (docs/aaa-ui-plan.md, phase 6)
+            Place(Copy(header, "Interface Header", "INTERFACE", null, null), ref at);
+            Place(Copy(slider, "HUD Scale", "HUD SCALE", "How large the match HUD is drawn, from 80% to 120%.",
+                row => Slider(row, Kit.RBTheme.HudScalePref, Kit.RBTheme.HudScaleMin, Kit.RBTheme.HudScaleMax, 1f)), ref at);
+            Place(Copy(toggle, "Reduce Motion", "REDUCE MOTION", "Less camera shake, no landing dip or sprint zoom, and menus that change without sliding.",
+                row => Switch(row, Kit.RBTheme.ReduceMotionPref, false)), ref at);
+            Debug.Log("[Settings] Crosshair and interface rows added (HUD SCALE, REDUCE MOTION).");
         }
 
         private static void Place(Transform row, ref int at) { if (row != null) row.SetSiblingIndex(at++); }
