@@ -691,7 +691,12 @@ namespace JUTPS
                 if (HoldableItemInUseRightHand.ItemQuantity <= 0) HoldableItemInUseRightHand.ItemQuantity = 1;
                 HoldableItemInUseRightHand.gameObject.SetActive(true);
             }
-            if (HoldableItemInUseLeftHand != null && !HoldableItemInUseLeftHand.gameObject.activeSelf) HoldableItemInUseLeftHand.gameObject.SetActive(true);
+            if (HoldableItemInUseLeftHand != null && !HoldableItemInUseLeftHand.gameObject.activeSelf)
+            {
+                HoldableItemInUseLeftHand.Unlocked = true;   // a locked item is taken out of the hand by the inventory at once
+                if (HoldableItemInUseLeftHand.ItemQuantity <= 0) HoldableItemInUseLeftHand.ItemQuantity = 1;
+                HoldableItemInUseLeftHand.gameObject.SetActive(true);
+            }
 
             RefreshItemAimRotationPivot();
             WieldingIKWeightController();

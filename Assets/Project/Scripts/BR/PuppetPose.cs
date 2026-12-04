@@ -56,6 +56,11 @@ namespace Railbound.BR
         /// </summary>
         public static void SwitchItem(JUCharacterController c, JUTPS.InventorySystem.JUInventory inventory, int id)
         {
+            // the copy is given the item the owner holds; a dual pistol needs its left-hand partner unlocked too, or the inventory
+            // drops it from the left hand at once and the left hand grabs the right pistol instead
+            if (inventory != null && inventory.HoldableItensRightHand != null && id >= 0)
+                foreach (var item in inventory.HoldableItensRightHand)
+                    if (item != null && item.ItemSwitchID == id) { JUTPS.InventorySystem.JUInventory.UnlockDualPartner(item); break; }
             if (c != null && c.IsRemotePuppet) c.SwitchToItem(id, true);
             else if (inventory != null) inventory.SwitchToItem(id, true);
         }

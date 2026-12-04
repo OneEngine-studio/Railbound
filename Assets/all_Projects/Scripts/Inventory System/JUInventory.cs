@@ -296,6 +296,19 @@ namespace JUTPS.InventorySystem
         }
 
 
+        /// <summary>
+        /// Railbound: a weapon that forces dual wielding (P226 Dual) comes with a second item for the other hand. The loot on the ground is
+        /// only the first one, so picking it up unlocked one hand: the other hand's pistol stayed locked, the inventory took it out of the
+        /// hand every frame, and the free hand grabbed the first pistol instead. Unlocks the partner too (one of it, with its ammunition).
+        /// </summary>
+        public static void UnlockDualPartner(JUHoldableItem item)
+        {
+            if (item == null || !item.ForceDualWielding || item.DualItemToWielding == null) return;
+            var partner = item.DualItemToWielding;
+            partner.Unlocked = true;
+            if (partner.ItemQuantity <= 0) partner.ItemQuantity = 1;
+        }
+
         public static void PickUpNearbyItem(JUInventory InventoryToAddItem)
         {
             if (InventoryToAddItem.ItemToPickUp != null)
@@ -319,6 +332,7 @@ namespace JUTPS.InventorySystem
 
                             //Transfer item data
                             InventoryToAddItem.AddPickedItemData(ItemInInventoryToUnlock, PickedItemToUnlock);
+                            UnlockDualPartner(ItemInInventoryToUnlock);
                             //ItemInInventoryToUnlock.AddItem();
                             InventoryToAddItem.RefreshInBodyItemVisibility();
 
