@@ -178,7 +178,6 @@ namespace Railbound.Editor
             }
             var combined = new Mesh { name = "ParachutePack", indexFormat = IndexFormat.UInt32 };
             combined.CombineMeshes(parts.ToArray(), false, false);
-            if (combined.vertexCount < 65000) combined.indexFormat = IndexFormat.UInt16;
             combined.RecalculateBounds();
             combined.RecalculateTangents();
             combined.UploadMeshData(false);
