@@ -606,6 +606,8 @@ namespace Railbound.Drop
 
         // ================================================================== every screen: showing it
         private GameObject pack, canopy;
+        /// <summary>Test aid: this screen shows the canopy over this character.</summary>
+        public bool CanopyShown => canopy != null;
         private float canopyOpen;
         private Renderer[] hiddenRenderers = new Renderer[0];
         private float nextHide;

@@ -52,11 +52,19 @@ namespace Railbound.Drop
         private static string First(string s) { if (string.IsNullOrEmpty(s)) return ""; int n = s.IndexOf('\n'); s = n >= 0 ? s.Substring(0, n) : s; return s.Length > 220 ? s.Substring(0, 220) : s; }
         // every drop of the local player's health, with where it happened (finds what hurts people in the drop)
         private float lastHp = -1f;
+        private readonly System.Collections.Generic.HashSet<DropRider> seenOthersInAir = new System.Collections.Generic.HashSet<DropRider>();
+        private readonly System.Collections.Generic.HashSet<DropRider> seenOthersCanopy = new System.Collections.Generic.HashSet<DropRider>();
         private void Update()
         {
             var rider = DropRider.Local;
             var h = rider != null ? rider.GetComponent<JUHealth>() : null;
             if (h == null) return;
+            foreach (var x in DropRider.All)
+            {
+                if (x == null || x.IsBot || x == rider) continue;
+                if (x.InAir) seenOthersInAir.Add(x);
+                if (x.Phase == DropPhase.Parachute && x.CanopyShown) seenOthersCanopy.Add(x);
+            }
             if (lastHp >= 0f && h.Health < lastHp - 0.01f) Line($"health {lastHp:F0} -> {h.Health:F0} ({rider.Phase}, {rider.transform.position:F0}, {rider.HeightAboveGround:F0} m up)");
             lastHp = h.Health;
         }
@@ -243,6 +251,20 @@ namespace Railbound.Drop
             }
             Line($"bots: {landed} landed, {still} still in the air, {none} never boarded, {outside} outside the map ({t:F0} s after the local landing)");
             Check(still == 0 && landed > 0, "every bot landed");
+            // other real players (a second test client): their phase arrives through their own network variable
+            int others = 0, othersLanded = 0, othersSeenInAir = seenOthersInAir.Count;
+            foreach (var x in DropRider.All)
+            {
+                if (x == null || x.IsBot || x == rider) continue;
+                others++;
+                if (x.Phase == DropPhase.Landed) othersLanded++;
+                Line($"other player {x.name}: {x.Phase} at {x.transform.position:F0}, canopy seen {seenOthersCanopy.Contains(x)}");
+            }
+            if (others > 0)
+            {
+                Check(othersLanded == others, $"the other players landed here too ({othersLanded} / {others})");
+                Check(othersSeenInAir > 0, $"the other players were seen in the air ({othersSeenInAir})");
+            }
             Check(outside == 0, "no bot outside the map");
             t = 0f;
             while (t < 30f && !BRMatchCoordinator.Instance.ZoneMayRun) { t += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
