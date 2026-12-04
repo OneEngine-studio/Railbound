@@ -57,3 +57,47 @@ MonoBehaviour:
     ownedByDefault: 0
     botEligible: 1
     note: 
+  - id: ranger
+    displayName: RANGER
+    roleCategory: RIFLEMAN
+    prefab: {fileID: 481551523525659808, guid: fdfd3d0bfbccd754d86b2d7cb415c26e, type: 3}
+    priceCoins: 3000
+    ownedByDefault: 0
+    botEligible: 1
+    note: Male Military Soldier, desert camo.
+  - id: ranger_urban
+    displayName: RANGER URBAN
+    roleCategory: RIFLEMAN
+    prefab: {fileID: 8585496148530087598, guid: fb45d21ed3a2b25499cd1309fa5d7fd9,
+      type: 3}
+    priceCoins: 3000
+    ownedByDefault: 0
+    botEligible: 1
+    note: Male Military Soldier, grey digital camo.
+  - id: vector
+    displayName: VECTOR-08
+    roleCategory: RECON / TECH
+    prefab: {fileID: 5025911710226477453, guid: ce00b87ea2c0f3f4087707b37f52db34,
+      type: 3}
+    priceCoins: 4000
+    ownedByDefault: 0
+    botEligible: 1
+    note: Sci-Fi Character 08.
+  - id: vector_shadow
+    displayName: VECTOR-08 SHADOW
+    roleCategory: RECON / TECH
+    prefab: {fileID: 3072874663895613791, guid: 0d2dbd9957e326745b645ffceb80e39c,
+      type: 3}
+    priceCoins: 4000
+    ownedByDefault: 0
+    botEligible: 1
+    note: Sci-Fi Character 08.
+  - id: vector_arctic
+    displayName: VECTOR-08 ARCTIC
+    roleCategory: RECON / TECH
+    prefab: {fileID: 3633699307551964261, guid: 92c2d092b9905a54dbd8da14d60dfcf7,
+      type: 3}
+    priceCoins: 4000
+    ownedByDefault: 0
+    botEligible: 1
+    note: Sci-Fi Character 08.
