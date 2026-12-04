@@ -36,6 +36,14 @@ namespace Railbound.Editor
             Set("cammy", "CAMMY", "RECON", Skin("cammy"), 3500, false, true, "");
             Set("tactical", "TACTICAL", "SUPPORT", Skin("tactical"), 3500, false, true, "");
             Set("swat", "S.W.A.T. OPERATOR", "BREACHER / TACTICAL", Skin("swat"), 3000, false, true, "");
+            // December 2026 packs (NewOperatorImport): same prices in the Nakama module's OPERATOR_PRICES (op_<id>)
+            Set("ranger", "RANGER", "RIFLEMAN", Skin("ranger"), 3000, false, true, "Male Military Soldier, desert camo.");
+            Set("ranger_urban", "RANGER URBAN", "RIFLEMAN", Skin("ranger_urban"), 3000, false, true, "Male Military Soldier, grey digital camo.");
+            foreach (var look in NewOperatorImport.VectorLooks)
+            {
+                string suffix = look.id == "vector" ? "" : " " + look.id.Substring("vector_".Length).ToUpperInvariant();
+                Set(look.id, "VECTOR-08" + suffix, "RECON / TECH", Skin(look.id), 4000, false, true, "Sci-Fi Character 08.");
+            }
 
             // the glb characters (no skeleton) are gone
             catalog.entries.RemoveAll(e => e != null && (e.id == "federation" || e.id == "ghost" || e.id == "modern_soldier"));

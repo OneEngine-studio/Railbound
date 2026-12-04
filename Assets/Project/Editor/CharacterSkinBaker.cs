@@ -22,8 +22,31 @@ namespace Railbound.Editor
         public const string MilPrefabPath = "Assets/Project/character/Player_1/Prefab/Anim_Idle_MIL_R5.prefab";
         public const string OutputDir = "Assets/Project/character/Skins";
 
+        // Unreal Engine mannequin skeleton (pelvis, spine_01, upperarm_l, ...) -> the Mixamo names the MIL-R5 skeleton uses.
+        // Twist bones (lowerarm_twist_01_l) are not listed: they fall back to their parent bone.
+        private static readonly Dictionary<string, string> UnrealBones = BuildUnrealMap();
+
+        private static Dictionary<string, string> BuildUnrealMap()
+        {
+            var m = new Dictionary<string, string>
+            {
+                { "pelvis", "Hips" }, { "spine_01", "Spine" }, { "spine_02", "Spine1" }, { "spine_03", "Spine2" }, { "neck_01", "Neck" }, { "head", "Head" }
+            };
+            foreach (var (suffix, side) in new[] { ("_l", "Left"), ("_r", "Right") })
+            {
+                m["clavicle" + suffix] = side + "Shoulder"; m["upperarm" + suffix] = side + "Arm"; m["lowerarm" + suffix] = side + "ForeArm"; m["hand" + suffix] = side + "Hand";
+                m["thigh" + suffix] = side + "UpLeg"; m["calf" + suffix] = side + "Leg"; m["foot" + suffix] = side + "Foot"; m["ball" + suffix] = side + "ToeBase";
+                foreach (var (ue, mx) in new[] { ("thumb", "Thumb"), ("index", "Index"), ("middle", "Middle"), ("ring", "Ring"), ("pinky", "Pinky") })
+                    for (int i = 1; i <= 3; i++) m[ue + "_0" + i + suffix] = side + "Hand" + mx + i;
+            }
+            var full = new Dictionary<string, string>();
+            foreach (var kv in m) full[kv.Key] = "mixamorig:" + kv.Value;
+            return full;
+        }
+
         private static string Norm(string boneName)
         {
+            if (UnrealBones.TryGetValue(boneName, out var mapped)) return mapped;
             // glTF import appends the node index ("mixamorig:Hips_64"); some rigs use another namespace ("swat:Hips")
             string n = Regex.Replace(boneName, @"_\d+$", "");
             int colon = n.IndexOf(':');
@@ -53,7 +76,18 @@ namespace Railbound.Editor
 
         /// <summary>Bakes one skin. Returns a report line; the prefab is <c>OutputDir/Skin_&lt;id&gt;.prefab</c>.</summary>
         /// <param name="materialOverrides">Optional: materials to use instead of the model's own, by the name of the original material.</param>
-        public static string Bake(string id, string sourcePath, Dictionary<string, Material> materialOverrides = null)
+        public static string Bake(string id, string sourcePath, Dictionary<string, Material> materialOverrides = null) => Bake(id, sourcePath, materialOverrides, null);
+
+        /// <summary>Optional parts of a bake: which of the model's meshes to wear and which to lighten.</summary>
+        public class Options
+        {
+            /// <summary>Renderer names to keep (a model that ships several heads, hats or bags in one file). Empty = all of them.</summary>
+            public HashSet<string> keepRenderers = new HashSet<string>();
+            /// <summary>Renderer name -> share of its triangles to keep (0..1), see <see cref="MeshDecimator"/>.</summary>
+            public Dictionary<string, float> reduce = new Dictionary<string, float>();
+        }
+
+        public static string Bake(string id, string sourcePath, Dictionary<string, Material> materialOverrides, Options options)
         {
             var log = new StringBuilder();
             var milAsset = AssetDatabase.LoadAssetAtPath<GameObject>(MilPrefabPath);
@@ -88,6 +122,23 @@ namespace Railbound.Editor
                 // ---- source bind-pose bone matrices
                 var srcSmrs = src.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 if (srcSmrs.Length == 0) return "source has no skinned meshes (it is not rigged)";
+                if (options != null && options.keepRenderers.Count > 0)
+                {
+                    var kept = new List<SkinnedMeshRenderer>();
+                    foreach (var s in srcSmrs) if (options.keepRenderers.Contains(s.name)) kept.Add(s); else log.AppendLine("left out " + s.name);
+                    srcSmrs = kept.ToArray();
+                    if (srcSmrs.Length == 0) return "none of the renderers to keep was found";
+                }
+                if (options != null)
+                    foreach (var s in srcSmrs)
+                        if (s.sharedMesh != null && options.reduce.TryGetValue(s.name, out float ratio) && ratio < 1f)
+                        {
+                            s.sharedMesh = MeshDecimator.Decimate(s.sharedMesh, ratio, out string rep);   // the clone's copy only; the source asset is untouched
+                            log.AppendLine("reduced " + rep);
+                        }
+                long totalTris = 0;
+                foreach (var s in srcSmrs) if (s.sharedMesh != null) for (int sm = 0; sm < s.sharedMesh.subMeshCount; sm++) totalTris += s.sharedMesh.GetIndexCount(sm) / 3;
+                log.AppendLine("triangles worn: " + totalTris);
                 // The imported model stands in its bind pose, so a bone's current matrix is its bind matrix.
                 var srcL2W = new Dictionary<string, Matrix4x4>();
                 foreach (var t in src.GetComponentsInChildren<Transform>(true)) { string n = Norm(t.name); if (!srcL2W.ContainsKey(n)) srcL2W[n] = t.localToWorldMatrix; }
