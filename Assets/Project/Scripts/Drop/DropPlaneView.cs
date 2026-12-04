@@ -105,8 +105,8 @@ namespace Railbound.Drop
             float t = route.Elapsed(now);
 
             // ramp: down from 2 s before the doors open until the plane is gone
-            bool rampDown = t >= route.DoorsOpen - 2f;
-            ramp = Mathf.MoveTowards(ramp, rampDown ? 1f : 0f, Time.deltaTime / 2.5f);
+            // from the shared clock (the same on every screen, and no frame hitch can hold it back)
+            ramp = Mathf.Clamp01((t - (route.DoorsOpen - 2f)) / 2.5f);
             if (hinge != null) hinge.localRotation = Quaternion.Euler(RampOpenAngle * Mathf.SmoothStep(0f, 1f, ramp), 0f, 0f);
 
             var local = DropRider.Local;
