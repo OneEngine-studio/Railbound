@@ -803,6 +803,14 @@ namespace Railbound.UI
         {
             if (deployButtonBg != null) { deployIdleSprite = deployButtonBg.sprite; deployIdleColor = deployButtonBg.color; }
             if (deployButtonLabel != null) deployIdleLabelColor = deployButtonLabel.color;
+            // RB UI Kit: DEPLOY is the lobby's one main action, amber with dark text (the label was white on a white button: unseen)
+            deployIdleColor = Kit.RBTheme.Signal;
+            deployIdleLabelColor = Kit.RBTheme.OnSignal;
+            if (deployButtonLabel != null)
+            {
+                deployButtonLabel.gameObject.SetActive(true); deployButtonLabel.enabled = true;
+                deployButtonLabel.characterSpacing = 8f; deployButtonLabel.fontStyle = FontStyles.Bold;
+            }
             if (modeSubtitleText != null) { idleSubtitle = modeSubtitleText.text; idleSubtitleColor = modeSubtitleText.color; }
             if (deployButton != null)
             {
@@ -1021,17 +1029,10 @@ namespace Railbound.UI
 
             if (deployButtonBg != null)
             {
-                if (busy)
-                {
-                    var chip = Resources.Load<Sprite>("HUD/Hud_Chip");
-                    if (chip != null) deployButtonBg.sprite = chip;
-                    deployButtonBg.color = new Color(1f, 1f, 1f, 0.92f);
-                }
-                else
-                {
-                    deployButtonBg.sprite = deployIdleSprite;
-                    deployButtonBg.color = deployState == DeployState.Failed ? new Color(1f, 0.55f, 0.52f, 1f) : deployIdleColor;
-                }
+                // searching: ink (the label says CANCEL); failed: danger red (RETRY); ready: amber
+                deployButtonBg.sprite = deployIdleSprite;
+                deployButtonBg.color = busy ? Kit.RBTheme.WithAlpha(Kit.RBTheme.InkHover, 1f)
+                                     : deployState == DeployState.Failed ? Kit.RBTheme.Danger : deployIdleColor;
             }
 
             if (deployButtonLabel != null)
@@ -1039,13 +1040,17 @@ namespace Railbound.UI
                 switch (deployState)
                 {
                     case DeployState.Idle: deployButtonLabel.text = "DEPLOY"; deployButtonLabel.color = deployIdleLabelColor; break;
-                    case DeployState.Deploying: deployButtonLabel.text = "CANCEL"; deployButtonLabel.color = TextPrimary; break;
-                    case DeployState.Loading: deployButtonLabel.text = "LOADING..."; deployButtonLabel.color = Dim; break;
-                    case DeployState.Failed: deployButtonLabel.text = "RETRY"; deployButtonLabel.color = deployIdleLabelColor; break;
+                    case DeployState.Deploying: deployButtonLabel.text = "CANCEL"; deployButtonLabel.color = Kit.RBTheme.Text; break;
+                    case DeployState.Loading: deployButtonLabel.text = "LOADING..."; deployButtonLabel.color = Kit.RBTheme.TextDim; break;
+                    case DeployState.Failed: deployButtonLabel.text = "RETRY"; deployButtonLabel.color = Kit.RBTheme.Text; break;
                 }
             }
 
-            if (playTriangle != null) playTriangle.gameObject.SetActive(!busy);
+            if (playTriangle != null)
+            {
+                playTriangle.gameObject.SetActive(!busy);
+                foreach (var g in playTriangle.GetComponentsInChildren<Graphic>(true)) g.color = Kit.RBTheme.OnSignal;   // dark on amber
+            }
             if (keyHintRoot != null) keyHintRoot.gameObject.SetActive(deployState != DeployState.Loading);
             if (keyHintText != null) keyHintText.text = deployState == DeployState.Deploying ? "ESC" : "SPACE";
             if (deployButton != null) deployButton.interactable = deployState != DeployState.Loading;

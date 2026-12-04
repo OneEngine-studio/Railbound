@@ -15,11 +15,13 @@ namespace Railbound.UI
     public abstract class LobbyMenuScreen : MonoBehaviour
     {
         // ---- palette ----
-        protected static readonly Color Dim = new Color(1f, 1f, 1f, 0.6f);
-        protected static readonly Color Faint = new Color(1f, 1f, 1f, 0.3f);
-        protected static readonly Color Panel = new Color(0.07f, 0.075f, 0.09f, 1f);
-        protected static readonly Color PanelHi = new Color(0.12f, 0.13f, 0.15f, 1f);
-        protected static readonly Color Line = new Color(1f, 1f, 1f, 0.12f);
+        // the RB UI Kit's colours (docs/aaa-ui-plan.md): cards are solid ink, the one accent is signal amber
+        protected static readonly Color Dim = Kit.RBTheme.TextDim;
+        protected static readonly Color Faint = Kit.RBTheme.TextFaint;
+        protected static readonly Color Panel = Kit.RBTheme.WithAlpha(Kit.RBTheme.InkRaised, 1f);
+        protected static readonly Color PanelHi = Kit.RBTheme.WithAlpha(Kit.RBTheme.InkHover, 1f);
+        protected static readonly Color Line = Kit.RBTheme.Line;
+        protected static readonly Color Accent = Kit.RBTheme.Signal;
 
         // ---- layout (centre origin, 1920x1080) ----
         protected const float Left = -880f, Right = 880f, ContentTop = 330f, ContentBottom = -470f;
@@ -398,21 +400,21 @@ namespace Railbound.UI
 
         protected Button MakeButton(RectTransform parent, string label, Vector2 pos, Vector2 size, bool primary, UnityEngine.Events.UnityAction onClick, float fontSize = 16f)
         {
-            var bg = Img(label + " Button", parent, primary ? Color.white : new Color(1f, 1f, 1f, 0.14f));
+            var bg = Img(label + " Button", parent, primary ? Kit.RBTheme.Signal : PanelHi);   // the main action is amber
             Place(bg.rectTransform, pos, size);
             bg.raycastTarget = true;
             var btn = bg.gameObject.AddComponent<Button>();
             btn.targetGraphic = bg;
             var c = btn.colors;
             c.normalColor = Color.white;
-            c.highlightedColor = primary ? new Color(0.82f, 0.82f, 0.82f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
-            c.pressedColor = primary ? new Color(0.6f, 0.6f, 0.6f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
+            c.highlightedColor = primary ? new Color(1.12f, 1.1f, 1.06f, 1f) : new Color(1.6f, 1.6f, 1.6f, 1f);
+            c.pressedColor = primary ? new Color(0.88f, 0.84f, 0.78f, 1f) : new Color(2.2f, 2.2f, 2.2f, 1f);
             c.disabledColor = Color.white;
             c.fadeDuration = 0.08f;
             btn.colors = c;
             btn.onClick.AddListener(onClick);
             UIFeedback.Attach(bg.gameObject, 1.03f);
-            var t = Txt("Label", bg.rectTransform, label, fontSize, primary ? Color.black : Color.white, TextAlignmentOptions.Center);
+            var t = Txt("Label", bg.rectTransform, label, fontSize, primary ? Kit.RBTheme.OnSignal : Kit.RBTheme.Text, TextAlignmentOptions.Center);
             t.fontStyle = FontStyles.Bold; t.characterSpacing = 6f; Stretch(t.rectTransform);
             return btn;
         }
@@ -435,13 +437,17 @@ namespace Railbound.UI
             }
         }
 
-        protected static void MarkTabs(List<Image> bgs, List<TextMeshProUGUI> labels, int active)
+        protected static void MarkTabs(IList<Image> bgs, IList<TextMeshProUGUI> labels, int active)
         {
             for (int i = 0; i < bgs.Count; i++)
             {
                 bool on = i == active;
-                bgs[i].color = on ? Color.white : PanelHi;
-                labels[i].color = on ? Color.black : Dim;
+                // RB UI Kit: the chosen tab is lit and underlined in amber (it was a white block)
+                bgs[i].color = on ? Kit.RBTheme.WithAlpha(Kit.RBTheme.InkHover, 1f) : PanelHi;
+                labels[i].color = on ? Kit.RBTheme.Text : Dim;
+                var edge = bgs[i].transform.Find("Accent");
+                if (edge == null && on) edge = Kit.RBWidgets.AccentEdge(bgs[i].transform, Kit.RBWidgets.Side.Bottom, Kit.RBTheme.Signal, 3f).transform;
+                if (edge != null) edge.gameObject.SetActive(on);
             }
         }
 

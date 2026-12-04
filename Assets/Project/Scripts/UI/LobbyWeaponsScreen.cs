@@ -151,11 +151,7 @@ namespace Railbound.UI
 
         private void ApplyView(bool instant)
         {
-            for (int i = 0; i < 2; i++)
-            {
-                viewBg[i].color = i == view ? Color.white : PanelHi;
-                viewLabel[i].color = i == view ? Color.black : Dim;
-            }
+            MarkTabs(viewBg, viewLabel, view);   // amber underline, as every lobby tab
             loadoutRoot.gameObject.SetActive(view == 0);
             armoryRoot.gameObject.SetActive(view == 1);
             if (instant) viewT = 1f;
