@@ -63,6 +63,12 @@ namespace Railbound.UI
             for (int i = 1; i < names.Length; i++)
             {
                 hud.SelectNavTab(i);
+                if (i == 5)   // the Store's portraits render a few at a time: wait for them (at most 12 s)
+                {
+                    float w = 0f;
+                    while (w < 12f && OperatorPortraits.Rendered < 8) { w += 0.25f; yield return new WaitForSecondsRealtime(0.25f); }
+                    r.AppendLine("portraits rendered " + OperatorPortraits.Rendered + " after " + w.ToString("0.0") + " s");
+                }
                 yield return Shot(names[i]);
             }
             hud.SelectNavTab(0);

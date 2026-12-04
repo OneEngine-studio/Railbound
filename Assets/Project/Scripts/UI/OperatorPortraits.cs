@@ -22,6 +22,11 @@ namespace Railbound.UI
         private readonly Queue<(int index, RenderTexture rt, float aspect)> queue = new Queue<(int, RenderTexture, float)>();
         private Camera cam;
         private bool working;
+        private readonly List<(HDAdditionalLightData light, float lumens)> lights = new List<(HDAdditionalLightData, float)>();
+        private Exposure exposure;
+        // brightness found by measuring the first renders (kept for the next ones): light scale and exposure
+        private static float lightScale = 1f, exposureEv = 7f;
+        private const float TargetBright = 0.55f;   // the bright end of the subject (85th percentile of luminance in the frame's middle)
 
         /// <summary>Test aid: portraits rendered so far.</summary>
         public static int Rendered { get; private set; }
@@ -65,9 +70,9 @@ namespace Railbound.UI
             var vol = vgo.AddComponent<Volume>();
             vol.isGlobal = true; vol.priority = 100f;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            var exposure = profile.Add<Exposure>(true);
+            exposure = profile.Add<Exposure>(true);
             exposure.mode.Override(ExposureMode.Fixed);
-            exposure.fixedExposure.Override(7f);
+            exposure.fixedExposure.Override(exposureEv);
             vol.sharedProfile = profile;
 
             // key (front left, warm), fill (front right), rim (behind, cool): short range, so they light the studio only
@@ -82,8 +87,9 @@ namespace Railbound.UI
             go.transform.SetParent(transform, false);
             go.transform.localPosition = local;
             var hd = go.AddHDLight(HDLightTypeAndShape.Point);
-            hd.SetIntensity(lumens, LightUnit.Lumen);
+            hd.SetIntensity(lumens * lightScale, LightUnit.Lumen);
             hd.range = 6f;
+            lights.Add((hd, lumens));
             go.GetComponent<Light>().color = color;
         }
 
@@ -111,7 +117,20 @@ namespace Railbound.UI
                 Frame(model, aspect);
                 cam.targetTexture = rt;
                 cam.aspect = aspect;
-                cam.Render();
+                // render, measure how bright the operator came out, correct the lights (and exposure past their limit), again
+                for (int pass = 0; pass < 6; pass++)
+                {
+                    ApplyBrightness();
+                    cam.Render();
+                    float bright = Measure(rt);
+                    float ratio = TargetBright / Mathf.Max(bright, 0.004f);
+                    Debug.Log($"[Portraits] operator {index} pass {pass}: brightness {bright:0.000} (light x{lightScale:0.##}, EV {exposureEv:0.#})");
+                    if (ratio > 0.85f && ratio < 1.18f) break;
+                    float want = lightScale * Mathf.Clamp(ratio, 0.05f, 40f);
+                    if (want > 400f) { exposureEv -= Mathf.Log(want / 400f, 2f); want = 400f; }
+                    lightScale = Mathf.Max(0.01f, want);
+                    yield return null;
+                }
                 cam.targetTexture = null;
                 Rendered++;
                 Destroy(model);
@@ -120,9 +139,45 @@ namespace Railbound.UI
             working = false;
         }
 
-        // head and shoulders: a wide card shows less of the body than a tall one
+        private void ApplyBrightness()
+        {
+            foreach (var (light, lumens) in lights) if (light != null) light.SetIntensity(lumens * lightScale, LightUnit.Lumen);
+            if (exposure != null) exposure.fixedExposure.Override(exposureEv);
+        }
+
+        // the bright end of the middle of the frame (the operator; the corners are background)
+        private static float Measure(RenderTexture rt)
+        {
+            var was = RenderTexture.active;
+            RenderTexture.active = rt;
+            var area = new Rect(rt.width * 0.3f, rt.height * 0.1f, rt.width * 0.4f, rt.height * 0.8f);
+            var tex = new Texture2D(Mathf.Max(1, (int)area.width), Mathf.Max(1, (int)area.height), TextureFormat.RGBA32, false);
+            tex.ReadPixels(area, 0, 0);
+            tex.Apply(false);
+            RenderTexture.active = was;
+            var px = tex.GetPixels32();
+            Destroy(tex);
+            var lum = new float[px.Length];
+            for (int i = 0; i < px.Length; i++) lum[i] = (0.2126f * px[i].r + 0.7152f * px[i].g + 0.0722f * px[i].b) / 255f;
+            System.Array.Sort(lum);
+            return lum.Length > 0 ? lum[(int)(lum.Length * 0.85f)] : 0f;
+        }
+
+        // head and shoulders, framed on the head bone (the model's bounds are not reliable); a wide card shows less of the body
         private void Frame(GameObject model, float aspect)
         {
+            var anim = model.GetComponentInChildren<Animator>();
+            var head = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head != null)
+            {
+                float span = aspect >= 2.2f ? 0.55f : 0.95f;             // metres of the body the portrait shows, top to bottom
+                float headTop = head.position.y + 0.14f;
+                float cy = headTop + 0.04f - span * 0.5f;
+                float d = span * 0.5f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                cam.transform.position = new Vector3(head.position.x, cy, head.position.z - d);
+                cam.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+                return;
+            }
             bool any = false; Bounds b = default;
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
