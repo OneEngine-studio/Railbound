@@ -889,31 +889,50 @@ namespace Railbound.Drop
         }
     }
 
-    /// <summary>A canopy after landing: it sags, drifts forward and settles on the ground, then disappears.</summary>
+    /// <summary>
+    /// A canopy after landing: it falls forward, ahead of the jumper, onto the ground, lies flat for a moment and sinks away.
+    /// It used to sag only a metre and drift a little, so for about three seconds it hung over the player's head, across the view
+    /// of anyone who aimed straight after landing.
+    /// </summary>
     public class DropCanopyCollapse : MonoBehaviour
     {
-        private Vector3 drift, startScale, startPos;
-        private Quaternion startRot;
+        private Vector3 startScale, startPos, endPos;
+        private Quaternion startRot, endRot;
         private float t;
-        private const float Seconds = 1.8f;
+        private const float FallSeconds = 1.1f, LieSeconds = 0.5f, SinkSeconds = 0.45f;
 
         public void Begin(Vector3 forward)
         {
-            drift = forward.normalized * 3.5f;
+            forward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
             startScale = transform.localScale;
             startPos = transform.position;
             startRot = transform.rotation;
+            // where it comes down: 5 m ahead, on whatever is under that point (not the jumper or the canopy itself)
+            Vector3 ahead = startPos + forward * 5f;
+            float groundY = startPos.y - 4f;
+            foreach (var h in Physics.RaycastAll(ahead + Vector3.up * 2f, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider == null || h.collider.transform.IsChildOf(transform) || h.collider.attachedRigidbody != null) continue;
+                if (h.point.y > groundY) groundY = h.point.y;
+            }
+            endPos = new Vector3(ahead.x, groundY + 0.15f, ahead.z);
+            endRot = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(10f, 0f, 0f) * Quaternion.Inverse(Quaternion.LookRotation(forward, Vector3.up)) * startRot;
         }
 
         private void Update()
         {
             t += Time.deltaTime;
-            float k = Mathf.Clamp01(t / Seconds);
-            float s = k * k * (3f - 2f * k);
-            transform.localScale = new Vector3(startScale.x * (1f + 0.25f * s), startScale.y * Mathf.Lerp(1f, 0.12f, s), startScale.z * (1f + 0.25f * s));
-            transform.position = startPos + drift * s + Vector3.down * 1.2f * s;
-            transform.rotation = startRot * Quaternion.Euler(Mathf.Lerp(0f, 35f, s), 0f, 0f);
-            if (t >= Seconds + 1.5f) Destroy(gameObject);
+            float k = Mathf.Clamp01(t / FallSeconds);
+            float fall = k * k;                                   // speeds up as it comes down
+            float flat = k * k * (3f - 2f * k);
+            Vector3 pos = Vector3.Lerp(startPos, endPos, flat);
+            pos.y = Mathf.Lerp(startPos.y, endPos.y, fall);
+            transform.position = pos;
+            transform.rotation = Quaternion.Slerp(startRot, endRot, flat);
+            float sink = Mathf.Clamp01((t - FallSeconds - LieSeconds) / SinkSeconds);
+            float keep = 1f - sink * sink;
+            transform.localScale = new Vector3(startScale.x * (1f + 0.2f * flat) * keep, startScale.y * Mathf.Lerp(1f, 0.1f, flat) * keep, startScale.z * (1f + 0.2f * flat) * keep);
+            if (t >= FallSeconds + LieSeconds + SinkSeconds) Destroy(gameObject);
         }
     }
 }

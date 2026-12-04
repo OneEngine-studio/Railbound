@@ -229,6 +229,17 @@ namespace Railbound.Drop
             Shot("4b_touchdown");
             yield return new WaitForSecondsRealtime(1.4f);
             Line("on the ground: " + State(rider));
+            // the folded canopy must be down on the ground by now, not hanging over the player's head and across the view
+            {
+                float headY = rider.transform.position.y + 1.7f, highest = float.MinValue; int canopies = 0;
+                foreach (var fold in FindObjectsByType<Railbound.Drop.DropCanopyCollapse>(FindObjectsSortMode.None))
+                {
+                    if ((fold.transform.position - rider.transform.position).sqrMagnitude > 30f * 30f) continue;   // someone else's
+                    foreach (var r in fold.GetComponentsInChildren<Renderer>()) if (r.enabled) { highest = Mathf.Max(highest, r.bounds.max.y); canopies++; }
+                }
+                Line(canopies == 0 ? "canopy: already gone" : $"canopy: its top is {highest - headY:F2} m above the head");
+                Check(canopies == 0 || highest < headY, "the canopy is down on the ground 1.9 s after landing");
+            }
             Vector3 p = rider.transform.position;
             float fromCentre = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(route.MapCenter.x, route.MapCenter.z));
             Check(fromCentre <= route.MapRadius + 5f, $"landed inside the map ({fromCentre:F0} m from the centre, radius {route.MapRadius:F0})");
