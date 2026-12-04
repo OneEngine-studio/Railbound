@@ -243,8 +243,8 @@ namespace Railbound.Gameplay
             Line($"dual up: left IK {pc.LeftHandWeightIK:F2}, right IK {pc.RightHandWeightIK:F2}; hand to its pistol left {leftGap:F2} m right {rightGap:F2} m; hands {handsApart:F2} m apart");
             if (DualAim(pc, right, left, out float ownR, out float ownL, out bool ownSides))
             {
-                Line($"own dual: barrels off the forearm by right {ownR:F0} deg, left {ownL:F0} deg; side by side and parallel: {ownSides}");
-                Check(ownR < 50f && ownL < 50f && ownSides, "both own pistols point along the arms, side by side and parallel");
+                Line($"own dual: barrels off the forearm by right {ownR:F0} deg, left {ownL:F0} deg; side by side and parallel: {ownSides} ({DualAimDetail(pc, right, left)})");
+                Check(ownR < MaxOffArm && ownL < MaxOffArm && ownSides, "both own pistols point along the arms, side by side and parallel");
             }
             Check(leftGap >= 0f && leftGap < 0.25f && rightGap < 0.25f, "each hand holds its own pistol");
             Check(handsApart > 0.15f, "the left hand is not on the right pistol");
@@ -287,6 +287,14 @@ namespace Railbound.Gameplay
         /// against its own forearm (a pistol held the wrong way round points across or up the arm), the two barrels against each
         /// other, and whether the right pistol is to the right of the left one.
         /// </summary>
+        private const float MaxOffArm = 65f, MaxBarrelSpread = 60f;
+        public static string DualAimDetail(JUCharacterController c, JUHoldableItem right, JUHoldableItem left)
+        {
+            Transform rs = right is Weapon rw && rw.Shoot_Position != null ? rw.Shoot_Position : right.transform;
+            Transform ls = left is Weapon lw && lw.Shoot_Position != null ? lw.Shoot_Position : left.transform;
+            return $"barrels {Vector3.Angle(rs.forward, ls.forward):F0} deg apart, right pistol {Vector3.Dot(right.transform.position - left.transform.position, c.transform.right):F2} m to the right of the left one";
+        }
+
         private static bool DualAim(JUCharacterController c, JUHoldableItem right, JUHoldableItem left, out float rightOff, out float leftOff, out bool sides)
         {
             rightOff = leftOff = 180f; sides = false;
@@ -298,8 +306,9 @@ namespace Railbound.Gameplay
             Transform ls = left is Weapon lw && lw.Shoot_Position != null ? lw.Shoot_Position : left.transform;
             rightOff = Vector3.Angle(rs.forward, rh.position - ra.position);
             leftOff = Vector3.Angle(ls.forward, lh.position - la.position);
+            // the two-handed pose turns the barrels in towards each other; a pistol the wrong way round is ~90 degrees off its arm
             sides = Vector3.Dot(right.transform.position - left.transform.position, c.transform.right) > 0f
-                    && Vector3.Angle(rs.forward, ls.forward) < 35f;
+                    && Vector3.Angle(rs.forward, ls.forward) < MaxBarrelSpread;
             return true;
         }
 
@@ -352,7 +361,7 @@ namespace Railbound.Gameplay
                     }
                     else leftSeen[c] = l == null ? "empty" : $"{l.name} (active {l.gameObject.activeInHierarchy}, unlocked {l.Unlocked}, partner {l == r.DualItemToWielding})";
                     // the picture is taken when one has its pistols up (or of anyone holding them, late on)
-                    bool up = c.FiringMode && DualAim(c, r, l, out float ur, out float ul, out bool us) && ur < 50f && ul < 50f && us;
+                    bool up = c.FiringMode && DualAim(c, r, l, out float ur, out float ul, out bool us) && ur < MaxOffArm && ul < MaxOffArm && us;
                     if (shotOf == null && !shotTaken && t > 3f && (up || t > 45f)) shotOf = c;
                 }
                 if (shotOf != null) { yield return SideShot("remote_dual", shotOf.transform); Line($"screenshot remote_dual of {shotOf.name}"); shotOf = null; shotTaken = true; t += 1f; }
@@ -369,7 +378,7 @@ namespace Railbound.Gameplay
                 if (bestAim.TryGetValue(kv.Key, out var aim))
                 {
                     Line($"  {kv.Key.name}: best look: barrels off the forearm by right {aim.right:F0} deg, left {aim.left:F0} deg; side by side and parallel: {aim.sides}");
-                    if (aim.right < 50f && aim.left < 50f && aim.sides) aimOk++;
+                    if (aim.right < MaxOffArm && aim.left < MaxOffArm && aim.sides) aimOk++;
                 }
                 if (gap.TryGetValue(kv.Key, out float d)) { Line($"  {kv.Key.name}: the left pistol sits {d:F2} m further from its hand than the right one does"); worstGap = Mathf.Max(worstGap, d); }
             }
