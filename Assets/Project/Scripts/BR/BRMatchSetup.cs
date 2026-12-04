@@ -94,6 +94,7 @@ namespace Railbound.BR
         public int AmmoPlaced;
         public int MedkitsPlaced;
         public int ArmorPlaced;
+        public int ThrowablesPlaced;
 
         private readonly List<Vector3> usedSpawnPoints = new List<Vector3>();
         private readonly List<Vector3> usedLootPoints = new List<Vector3>();
@@ -162,7 +163,7 @@ namespace Railbound.BR
             BRLootSync.EndLayout();
 
             Debug.Log($"[BRMatchSetup] seed={ActiveSeed} bots={BotsPlaced} playerSpawns={PlayerSpawnsReady} " +
-                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} " +
+                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} grenades={ThrowablesPlaced} " +
                       $"lootPoints={LootPointsUsed}/{LootPointsAvailable}");
         }
 
@@ -363,6 +364,36 @@ namespace Railbound.BR
             AmmoPlaced = ScatterPrefab(AmmoBoxPrefab, AmmoBoxes);
             MedkitsPlaced = ScatterPrefab(MedkitPrefab, Medkits);
             ArmorPlaced = ScatterArmor(ArmorPlates);   // after the rest, so the other loot keeps its ids
+            ThrowablesPlaced = ScatterThrowables();
+        }
+
+        /// <summary>
+        /// The grenades the map has lying around. They were put down by hand near the map's origin, frozen (kinematic) at a height that
+        /// matched the demo ground, not this terrain, so players saw them hanging in the sky. Like the weapons, each goes to a free spot
+        /// on the ground (the same spot on every peer: same seed, same order), lying still.
+        /// </summary>
+        private int ScatterThrowables()
+        {
+            var found = FindObjectsByType<JUTPS.ItemSystem.ThrowableItem>(FindObjectsSortMode.None);
+            var list = new List<JUTPS.ItemSystem.ThrowableItem>();
+            foreach (var t in found) if (t != null && t.GetComponentInParent<JUInventory>() == null) list.Add(t);
+            list.Sort((a, b) => CompareForLayout(a, b));
+            int placed = 0;
+            foreach (var t in list)
+            {
+                if (!TryGetLootSpot(MinLootSpacing * 0.6f, out Vector3 p)) break;
+                usedLootPoints.Add(p);
+                Transform item = t.transform;
+                item.SetParent(lootRoot, true);
+                item.SetPositionAndRotation(p + Vector3.up * 0.06f, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
+                var rb = item.GetComponent<Rigidbody>();
+                if (rb != null) { if (!rb.isKinematic) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; } rb.position = item.position; }
+                item.gameObject.SetActive(true);
+                BRLootSync.Register(item.gameObject);
+                placed++;
+            }
+            Physics.SyncTransforms();
+            return placed;
         }
 
         private int ScatterArmor(int count)
@@ -537,6 +568,7 @@ namespace Railbound.BR
             if (c.GetComponentInParent<AmmoBoxPickup>() != null) return true;
             if (c.GetComponentInParent<MedkitPickup>() != null) return true;
             if (c.GetComponentInParent<ArmorPlatePickup>() != null) return true;
+            if (c.GetComponentInParent<JUTPS.ItemSystem.ThrowableItem>() != null) return true;
             return false;
         }
 
