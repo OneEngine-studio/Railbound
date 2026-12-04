@@ -34,7 +34,7 @@ namespace Railbound.Audio
         private void Graphics(string where)
         {
             r.AppendLine($"[{where}] quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}, lodBias {QualitySettings.lodBias:0.0}, aniso {QualitySettings.anisotropicFiltering}, mip limit {QualitySettings.globalTextureMipmapLimit}, " +
-                         $"DLSS {PlayerPrefs.GetInt("Graphics_DLSS", 0)} mode {PlayerPrefs.GetInt("Graphics_DLSSQuality", -1)}, FSR {PlayerPrefs.GetInt("Graphics_FSR", 0)}, AA {PlayerPrefs.GetInt("Graphics_AntiAliasing", -1)}, screen {Screen.width}x{Screen.height}");
+                         $"DLSS {PlayerPrefs.GetInt("Graphics_DLSS", 0)} mode {PlayerPrefs.GetInt("Graphics_DLSSQuality", -1)}, FSR {PlayerPrefs.GetInt("Graphics_FSR", 0)}, AA {PlayerPrefs.GetInt("Graphics_AntiAliasing", -1)}; menu copies: DLSS {PlayerPrefs.GetString("Switch_DLSS", "-")} mode {PlayerPrefs.GetInt("HorizontalSelector_DLSSQuality", PlayerPrefs.GetInt("Dropdown_DLSSQuality", -1))} FSR {PlayerPrefs.GetString("Switch_FSR", "-")} AA {PlayerPrefs.GetInt("HorizontalSelector_AntiAliasing", PlayerPrefs.GetInt("Dropdown_AntiAliasing", -1))}; screen {Screen.width}x{Screen.height}");
         }
 
         private static string Playing()
