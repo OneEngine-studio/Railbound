@@ -120,12 +120,29 @@ namespace Railbound.Gameplay
                 items++;
                 if (grenade) grenades++;
                 float gap = GapBelow(go.transform, b);
-                if (gap > 0.35f) { floating++; worst.Add($"{name} at {go.transform.position:F1} {gap:F1} m up"); }
+                if (gap > 0.35f) { floating++; worst.Add($"{name} at {go.transform.position:F1} {gap:F1} m up | {Describe(go, b)}"); }
             }
             Line($"loot lying in the world: {items} ({grenades} grenades)");
             foreach (var w in worst) Line("  in the air: " + w);
             Check(grenades > 0, "the map's grenades are out on the map");
             Check(floating == 0, $"no loot hangs in the air ({floating} of {items})");
+        }
+
+        // what a floating item is: where it hangs in the scene, its physics, its shape, and what is under it
+        private static string Describe(GameObject go, Bounds b)
+        {
+            var sb = new StringBuilder();
+            sb.Append($"'{go.name}' under '{(go.transform.parent != null ? go.transform.parent.name : "-")}'");
+            var rb = go.GetComponent<Rigidbody>();
+            sb.Append(rb == null ? ", no body" : $", kinematic {rb.isKinematic} gravity {rb.useGravity} asleep {rb.IsSleeping()} v {rb.velocity.magnitude:F2} constraints {rb.constraints}");
+            var cols = go.GetComponentsInChildren<Collider>();
+            foreach (var c in cols) sb.Append($", {c.GetType().Name} {(c.enabled ? "on" : "off")}{(c.isTrigger ? " trigger" : "")} y {c.bounds.min.y:F2}..{c.bounds.max.y:F2}");
+            sb.Append($", model y {b.min.y:F2}..{b.max.y:F2} size {b.size.x:F1}x{b.size.y:F1}x{b.size.z:F1}");
+            if (Physics.Raycast(new Vector3(go.transform.position.x, b.min.y - 0.01f, go.transform.position.z), Vector3.down, out RaycastHit h, 80f, ~0, QueryTriggerInteraction.Ignore))
+                sb.Append($", below: '{h.collider.name}' {h.distance:F2} m");
+            else sb.Append(", below: nothing");
+            sb.Append($", synced {System.Linq.Enumerable.Contains(Railbound.BR.BRLootSync.AllItems(), go)}");
+            return sb.ToString();
         }
 
         private static float GapBelow(Transform item, Bounds b)
