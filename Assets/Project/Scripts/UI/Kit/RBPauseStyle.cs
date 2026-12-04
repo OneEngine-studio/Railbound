@@ -28,10 +28,11 @@ namespace Railbound.UI.Kit
         {
             if (Time.unscaledTime < next) return;
             next = Time.unscaledTime + 0.2f;
-            foreach (var menu in FindObjectsByType<Michsky.UI.Reach.PauseMenuManager>(FindObjectsSortMode.None))
+            // the pack's controller can sit on an inactive object while its panel shows: go by the visible "Paused" panel
+            foreach (var menu in FindObjectsByType<Michsky.UI.Reach.PauseMenuManager>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (menu == null || !menu.isActiveAndEnabled) continue;
-                var paused = Find(menu.transform, "Paused");
+                if (menu == null) continue;
+                var paused = (menu.pauseMenuCanvas != null ? Find(menu.pauseMenuCanvas.transform, "Paused") : null) ?? Find(menu.transform, "Paused");
                 if (paused == null || !paused.gameObject.activeInHierarchy) continue;
                 Style(paused);
             }
