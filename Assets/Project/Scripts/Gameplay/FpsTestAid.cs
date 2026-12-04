@@ -106,6 +106,7 @@ namespace Railbound.Gameplay
             foreach (var it in FindObjectsByType<JUItem>(FindObjectsSortMode.None))
             {
                 if (it == null || !it.gameObject.activeInHierarchy || it.GetComponentInParent<JUInventory>() != null) continue;
+                if (it.transform.position.y < -1000f) continue;   // models kept out of sight far below the map
                 var rends = it.GetComponentsInChildren<Renderer>();
                 if (rends.Length == 0) continue;
                 Bounds b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds);
@@ -122,16 +123,17 @@ namespace Railbound.Gameplay
 
         private static float GapBelow(Transform item, Bounds b)
         {
-            float best = float.MaxValue;
+            // the first solid surface under the item (the nearest hit, not the lowest one: the ray goes on through the terrain)
+            float nearest = float.MaxValue, groundY = 0f;
             Vector3 from = new Vector3(b.center.x, b.max.y + 0.2f, b.center.z);
             foreach (var h in Physics.RaycastAll(from, Vector3.down, 80f, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (h.collider == null || h.collider.transform.IsChildOf(item)) continue;
                 if (h.collider.GetComponentInParent<JUItem>() != null || h.collider.GetComponentInParent<JUHealth>() != null) continue;
                 if (h.collider.attachedRigidbody != null && !h.collider.attachedRigidbody.isKinematic) continue;
-                best = Mathf.Min(best, h.point.y);
+                if (h.distance < nearest) { nearest = h.distance; groundY = h.point.y; }
             }
-            return best == float.MaxValue ? 99f : b.min.y - best;
+            return nearest == float.MaxValue ? 99f : b.min.y - groundY;
         }
 
         // ------------------------------------------------------------------ sights
@@ -186,11 +188,11 @@ namespace Railbound.Gameplay
             }
             Check(loot != null, $"a P226 Dual lies on the map ({(loot != null ? best.ToString("F0") + " m away" : "none")})");
             if (loot == null) yield break;
-            Vector3 spot = loot.transform.position - pc.transform.TransformVector(inv.CheckerOffset);
-            spot.y = loot.transform.position.y + 0.05f;
-            var nt = pc.GetComponent<Unity.Netcode.Components.NetworkTransform>();
-            if (nt != null && nt.IsSpawned && nt.CanCommitToTransform) nt.Teleport(spot, pc.transform.rotation, pc.transform.localScale); else pc.transform.position = spot;
-            var rb = pc.GetComponent<Rigidbody>(); if (rb != null) { rb.position = spot; rb.velocity = Vector3.zero; }
+            // the loot is brought to the player's feet (where the pickup check looks), so the player and the camera stay put
+            Vector3 at = pc.transform.position + pc.transform.TransformVector(inv.CheckerOffset) + Vector3.up * 0.1f;
+            var lrb = loot.GetComponent<Rigidbody>();
+            loot.transform.position = at;
+            if (lrb != null) { lrb.position = at; lrb.velocity = Vector3.zero; }
             float t = 0f;
             while (t < 3f && (inv.ItemToPickUp == null || inv.ItemToPickUp.ItemName != "P226 Dual")) { t += 0.1f; yield return new WaitForSecondsRealtime(0.1f); }
             Check(inv.ItemToPickUp != null && inv.ItemToPickUp.ItemName == "P226 Dual", "the P226 Dual is offered for pickup");
@@ -226,19 +228,21 @@ namespace Railbound.Gameplay
 
         private IEnumerator SideShot(string name, Transform target)
         {
-            if (tps == null || tps.mCamera == null || target == null) yield break;
-            var cam = tps.mCamera.transform;
-            bool was = tps.enabled;
-            tps.enabled = false;
-            Vector3 chest = target.position + Vector3.up * 1.35f;
-            cam.position = chest + target.forward * 1.6f - target.right * 1.1f + Vector3.up * 0.2f;
-            cam.LookAt(chest);
-            yield return null; yield return null;
-            cam.position = chest + target.forward * 1.6f - target.right * 1.1f + Vector3.up * 0.2f;
-            cam.LookAt(chest);
-            Shot(name);
-            yield return null; yield return null;
-            tps.enabled = was;
+            var main = Camera.main;
+            if (main == null || target == null) yield break;
+            var cam = main.transform;
+            // every camera driver off, held still for a few frames (no motion blur from the cut)
+            var drivers = new List<Behaviour>();
+            foreach (var d in FindObjectsByType<JUCameraController>(FindObjectsSortMode.None)) if (d.enabled) { d.enabled = false; drivers.Add(d); }
+            Vector3 chest = target.position + Vector3.up * 1.3f;
+            for (int i = 0; i < 8; i++)
+            {
+                cam.position = chest + target.forward * 1.7f - target.right * 0.9f + Vector3.up * 0.15f;
+                cam.LookAt(chest);
+                if (i == 6) Shot(name);
+                yield return null;
+            }
+            foreach (var d in drivers) if (d != null) d.enabled = true;
         }
 
         private void Update()

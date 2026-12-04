@@ -2,6 +2,7 @@ using JUTPS;
 using JUTPS.CameraSystems;
 using JUTPS.JUInputSystem;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Railbound.Drop
 {
@@ -13,6 +14,8 @@ namespace Railbound.Drop
     ///    mouse to look around and steer; the view widens and trembles a little in a dive and banks with the body;
     ///  * landing: a landing dip, then the camera pulls back out of the head in a short arc into JU's third-person camera (1.3 s), which
     ///    already runs again (the player can move and look at once; raising the sights ends the pull-out).
+    /// Depth of field is off on the camera while it drives (in the air everything is far away, and the match's focus blurred the whole
+    /// view); it comes back when JU's camera has the view again.
     /// REDUCE MOTION takes the field-of-view kick, the tremble, the bank and the arc down to a third.
     /// </summary>
     [DefaultExecutionOrder(200)]
@@ -48,6 +51,26 @@ namespace Railbound.Drop
         public static bool FirstPerson => inst != null && inst.active && (inst.phase == DropPhase.Freefall || inst.phase == DropPhase.Parachute);
         /// <summary>The camera is pulling back into the third-person view after the landing.</summary>
         public static bool Landing => inst != null && inst.landing;
+        /// <summary>Depth of field is switched off on the camera right now (test aid).</summary>
+        public static bool DepthOfFieldOff => inst != null && inst.dofOff;
+
+        private HDAdditionalCameraData hd;
+        private bool dofOff;
+
+        private void NoDepthOfField(bool off)
+        {
+            if (off == dofOff || cam == null) return;
+            if (hd == null) hd = cam.GetComponent<HDAdditionalCameraData>();
+            if (hd == null) return;
+            dofOff = off;
+            hd.customRenderingSettings = true;
+            var mask = hd.renderingPathCustomFrameSettingsOverrideMask;
+            mask.mask[(uint)FrameSettingsField.DepthOfField] = off;
+            hd.renderingPathCustomFrameSettingsOverrideMask = mask;
+            var frame = hd.renderingPathCustomFrameSettings;
+            frame.SetEnabled(FrameSettingsField.DepthOfField, !off);
+            hd.renderingPathCustomFrameSettings = frame;
+        }
 
         public static void Follow(DropRider r, DropPhase p)
         {
@@ -101,6 +124,7 @@ namespace Railbound.Drop
             pitch = 14f;
             dist = zoom;
             if (tps != null) tps.enabled = false;
+            NoDepthOfField(true);
             active = true;
             phase = DropPhase.None;
         }
@@ -124,6 +148,7 @@ namespace Railbound.Drop
             phase = DropPhase.None;
             if (cam != null) cam.fieldOfView = fovBase;
             HandBackToJU();
+            NoDepthOfField(false);
         }
 
         private void StartLanding()
@@ -142,6 +167,7 @@ namespace Railbound.Drop
         {
             landing = false;
             if (cam != null) { cam.transform.localRotation = camLocal; cam.fieldOfView = fovBase; }
+            NoDepthOfField(false);
         }
 
         private void OnDestroy()
@@ -269,7 +295,7 @@ namespace Railbound.Drop
             Vector3 pos = Vector3.Lerp(Eye(), toPos, e) + Vector3.up * (Mathf.Sin(Mathf.PI * e) * 0.6f * motion);
             cam.transform.SetPositionAndRotation(pos, Quaternion.Slerp(landRot, toRot, e));
             cam.fieldOfView = Mathf.Lerp(landFov, toFov, e);
-            if (landT >= 1f) { landing = false; cam.transform.SetPositionAndRotation(toPos, toRot); cam.fieldOfView = toFov; }
+            if (landT >= 1f) { landing = false; cam.transform.SetPositionAndRotation(toPos, toRot); cam.fieldOfView = toFov; NoDepthOfField(false); }
         }
     }
 }

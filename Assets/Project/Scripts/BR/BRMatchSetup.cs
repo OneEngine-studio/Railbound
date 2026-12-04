@@ -163,7 +163,7 @@ namespace Railbound.BR
             BRLootSync.EndLayout();
 
             Debug.Log($"[BRMatchSetup] seed={ActiveSeed} bots={BotsPlaced} playerSpawns={PlayerSpawnsReady} " +
-                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} grenades={ThrowablesPlaced} " +
+                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} grenades+melee={ThrowablesPlaced} " +
                       $"lootPoints={LootPointsUsed}/{LootPointsAvailable}");
         }
 
@@ -368,15 +368,15 @@ namespace Railbound.BR
         }
 
         /// <summary>
-        /// The grenades the map has lying around. They were put down by hand near the map's origin, frozen (kinematic) at a height that
-        /// matched the demo ground, not this terrain, so players saw them hanging in the sky. Like the weapons, each goes to a free spot
-        /// on the ground (the same spot on every peer: same seed, same order), lying still.
+        /// The grenades and melee weapons (bat, katana) the map has lying around. They were put down by hand near the map's origin,
+        /// frozen (kinematic) at a height that matched the demo ground, not this terrain, so players saw them hanging in the sky. Like the
+        /// guns, each goes to a free spot on the ground (the same spot on every peer: same seed, same order), lying still.
         /// </summary>
         private int ScatterThrowables()
         {
-            var found = FindObjectsByType<JUTPS.ItemSystem.ThrowableItem>(FindObjectsSortMode.None);
-            var list = new List<JUTPS.ItemSystem.ThrowableItem>();
-            foreach (var t in found) if (t != null && t.GetComponentInParent<JUInventory>() == null) list.Add(t);
+            var found = FindObjectsByType<JUTPS.ItemSystem.JUHoldableItem>(FindObjectsSortMode.None);
+            var list = new List<JUTPS.ItemSystem.JUHoldableItem>();
+            foreach (var t in found) if (t != null && !(t is Weapon) && t.GetComponentInParent<JUInventory>() == null) list.Add(t);
             list.Sort((a, b) => CompareForLayout(a, b));
             int placed = 0;
             foreach (var t in list)
@@ -385,9 +385,17 @@ namespace Railbound.BR
                 usedLootPoints.Add(p);
                 Transform item = t.transform;
                 item.SetParent(lootRoot, true);
-                item.SetPositionAndRotation(p + Vector3.up * 0.06f, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
+                // dropped from a little above, with physics on, so a bat or a katana falls over and lies flat like the guns do
                 var rb = item.GetComponent<Rigidbody>();
-                if (rb != null) { if (!rb.isKinematic) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; } rb.position = item.position; }
+                item.SetPositionAndRotation(p + Vector3.up * (rb != null ? 0.4f : 0.06f), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
+                if (rb != null)
+                {
+                    rb.isKinematic = false;
+                    rb.useGravity = true;
+                    rb.position = item.position;
+                    rb.velocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
                 item.gameObject.SetActive(true);
                 BRLootSync.Register(item.gameObject);
                 placed++;
@@ -568,7 +576,7 @@ namespace Railbound.BR
             if (c.GetComponentInParent<AmmoBoxPickup>() != null) return true;
             if (c.GetComponentInParent<MedkitPickup>() != null) return true;
             if (c.GetComponentInParent<ArmorPlatePickup>() != null) return true;
-            if (c.GetComponentInParent<JUTPS.ItemSystem.ThrowableItem>() != null) return true;
+            if (c.GetComponentInParent<JUTPS.ItemSystem.JUHoldableItem>() != null) return true;   // grenades, melee weapons
             return false;
         }
 

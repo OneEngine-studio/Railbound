@@ -188,6 +188,7 @@ namespace Railbound.Drop
             Check(DropCamera.FirstPerson, "first person in freefall");
             Check(Railbound.Gameplay.FirstPersonHead.CameraDistance >= 0f && Railbound.Gameplay.FirstPersonHead.CameraDistance < 0.3f, $"the camera is in the eyes ({Railbound.Gameplay.FirstPersonHead.CameraDistance:F2} m from the head)");
             Check(Railbound.Gameplay.FirstPersonHead.Hidden, "the own head is hidden in first person");
+            Check(DropCamera.DepthOfFieldOff, "no depth-of-field blur in the air");
             Check(DropHud.AltitudeShown, "the altitude bar shows");
             Check(DropHud.DeployPromptShown, "DEPLOY prompt shows");
             Check(health == null || health.Health >= hpBefore - 0.01f, "no damage from the jump");
