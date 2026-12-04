@@ -87,8 +87,6 @@ namespace Railbound.UI
         }
         /// <summary>The local player's spawned model (null until the first operator is spawned).</summary>
         public GameObject CurrentModel => currentCharacterInstance;
-        /// <summary>Where the stage stands its operator (the Store's portraits are taken there, in the stage's own light).</summary>
-        public Transform SpawnAnchor => characterSpawnAnchor;
         public Transform SpawnAnchor => characterSpawnAnchor != null ? characterSpawnAnchor : transform;
         public OperatorDefinition GetOperator(int index) => (operators != null && index >= 0 && index < operators.Count) ? operators[index] : null;
         public int TotalOperators => operators != null ? operators.Count : 0;

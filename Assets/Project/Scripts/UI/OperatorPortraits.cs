@@ -2,43 +2,34 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 
 namespace Railbound.UI
 {
     /// <summary>
-    /// Portraits of the operators for the Store cards (docs/aaa-ui-plan.md, phase 5), rendered from their own 3D models in their own
-    /// look: no painted art needed. A small studio far below the lobby: the model on a layer of its own (30), three short-range lights
-    /// that reach nothing else, a camera that sees only that layer, and a fixed-exposure volume so every portrait comes out the same.
-    /// Each model is dressed like the stage dresses it, left a few frames to settle into its idle pose, rendered once into a texture and
-    /// removed. <see cref="Get"/> returns the texture at once (dark until its render lands, a few frames later).
+    /// Portraits of the operators for the Store cards (docs/aaa-ui-plan.md, phase 5), taken from their own 3D models in their own look
+    /// and in the lobby stage's own light: no painted art. While the Store covers the screen, each operator in turn stands on the stage
+    /// for a few frames (the stage's own operator steps aside), the stage camera moves in for one head-and-shoulders shot into a
+    /// texture, and everything goes back. The stage's lights, volumes and exposure are the ones the lobby already uses, so a portrait
+    /// looks like the operator on PLAY. <see cref="Get"/> returns the texture at once (dark until its shot lands).
     /// </summary>
     public class OperatorPortraits : MonoBehaviour
     {
-        private const int Layer = 30;
-        private static readonly Vector3 StudioAt = new Vector3(0f, -900f, 0f);
         private static OperatorPortraits runner;
         private static readonly Dictionary<string, RenderTexture> cache = new Dictionary<string, RenderTexture>();
         private readonly Queue<(int index, RenderTexture rt, float aspect)> queue = new Queue<(int, RenderTexture, float)>();
-        private Camera cam;
         private bool working;
-        private readonly List<(HDAdditionalLightData light, float lumens)> lights = new List<(HDAdditionalLightData, float)>();
-        private Exposure exposure;
-        // brightness found by measuring the first renders (kept for the next ones): light scale and exposure
-        private static float lightScale = 1f, exposureEv = 7f;
-        private const float TargetBright = 0.55f;   // the bright end of the subject (85th percentile of luminance in the frame's middle)
 
-        /// <summary>Test aid: portraits rendered so far.</summary>
+        /// <summary>Test aid: portraits taken so far.</summary>
         public static int Rendered { get; private set; }
 
         /// <summary>The portrait of operator <paramref name="index"/> at this pixel size, or null when there is no lobby stage.</summary>
         public static Texture Get(int index, int width, int height)
         {
             var preview = LobbyCharacterPreviewManager.Instance;
-            if (preview == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return null;
+            if (preview == null || preview.SpawnAnchor == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return null;
             var op = preview.GetOperator(index);
             if (op == null || op.characterPrefab == null) return null;
-            if (runner == null) { cache.Clear(); runner = new GameObject("[Lobby] Portrait Studio").AddComponent<OperatorPortraits>(); }
+            if (runner == null) { cache.Clear(); runner = new GameObject("[Lobby] Portraits").AddComponent<OperatorPortraits>(); }
             string key = index + "@" + width + "x" + height;
             if (cache.TryGetValue(key, out var have) && have != null) return have;
             var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { name = "Portrait " + key, antiAliasing = 4 };
@@ -48,49 +39,6 @@ namespace Railbound.UI
             runner.queue.Enqueue((index, rt, width / (float)height));
             if (!runner.working) runner.StartCoroutine(runner.Work());
             return rt;
-        }
-
-        private void Awake()
-        {
-            transform.position = StudioAt;
-            var cgo = new GameObject("Camera") { layer = Layer };
-            cgo.transform.SetParent(transform, false);
-            cam = cgo.AddComponent<Camera>();
-            cam.enabled = false;
-            cam.cullingMask = 1 << Layer;
-            cam.fieldOfView = 20f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 30f;
-            var hd = cgo.AddComponent<HDAdditionalCameraData>();
-            hd.clearColorMode = HDAdditionalCameraData.ClearColorMode.Color;
-            hd.backgroundColorHDR = new Color(0.03f, 0.035f, 0.045f, 1f);
-            hd.volumeLayerMask = 1 << Layer;
-
-            // fixed exposure: the lobby's own (auto) exposure would make every portrait different
-            var vgo = new GameObject("Exposure") { layer = Layer };
-            vgo.transform.SetParent(transform, false);
-            var vol = vgo.AddComponent<Volume>();
-            vol.isGlobal = true; vol.priority = 100f;
-            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            exposure = profile.Add<Exposure>(true);
-            exposure.mode.Override(ExposureMode.Fixed);
-            exposure.fixedExposure.Override(exposureEv);
-            vol.sharedProfile = profile;
-
-            // key (front left, warm), fill (front right), rim (behind, cool): short range, so they light the studio only
-            Light("Key", new Vector3(-1.1f, 1.8f, -1.3f), 7000f, new Color(1f, 0.93f, 0.85f));
-            Light("Fill", new Vector3(1.3f, 1.4f, -1.5f), 2200f, new Color(0.85f, 0.9f, 1f));
-            Light("Rim", new Vector3(0.7f, 2.0f, 1.3f), 6000f, new Color(0.75f, 0.85f, 1f));
-        }
-
-        private void Light(string name, Vector3 local, float lumens, Color color)
-        {
-            var go = new GameObject(name) { layer = Layer };
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = local;
-            var hd = go.AddHDLight(HDLightTypeAndShape.Point);
-            hd.SetIntensity(lumens * lightScale, LightUnit.Lumen);
-            hd.range = 6f;
-            lights.Add((hd, lumens));
-            go.GetComponent<Light>().color = color;
         }
 
         private void OnDestroy() { if (runner == this) runner = null; }
@@ -103,95 +51,76 @@ namespace Railbound.UI
                 var (index, rt, aspect) = queue.Dequeue();
                 var preview = LobbyCharacterPreviewManager.Instance;
                 var op = preview != null ? preview.GetOperator(index) : null;
-                if (op == null || op.characterPrefab == null || rt == null) continue;
+                var cam = Camera.main;
+                if (op == null || op.characterPrefab == null || rt == null || cam == null || preview.SpawnAnchor == null) continue;
 
-                // the model as the stage shows it: facing the camera, in its look, playing its idle
-                var model = Instantiate(op.characterPrefab, transform);
+                // the stage's operator steps aside; this one stands where it stood, dressed in its look, playing its idle
+                var current = preview.CurrentModel;
+                bool currentWasActive = current != null && current.activeSelf;
+                if (current != null) current.SetActive(false);
+                var model = Instantiate(op.characterPrefab, preview.SpawnAnchor);
                 model.transform.localPosition = new Vector3(-0.18f, 0f, -0.05f);
                 model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                model.transform.localScale = Vector3.one;
                 LobbyActorRig.Attach(model, false);
                 LobbyCharacterPreviewManager.TintOperator(model, index, 1f, false);
-                foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
                 for (int f = 0; f < 6; f++) yield return null;   // the idle settles (the bind pose has the arms out)
 
-                Frame(model, aspect);
-                cam.targetTexture = rt;
-                cam.aspect = aspect;
-                // render, measure how bright the operator came out, correct the lights (and exposure past their limit), again
-                for (int pass = 0; pass < 6; pass++)
+                if (cam != null && model != null)
                 {
-                    ApplyBrightness();
+                    // the stage camera moves in for one shot and goes straight back (the Store covers the screen meanwhile)
+                    var t = cam.transform;
+                    Vector3 p = t.position; Quaternion q = t.rotation;
+                    float fov = cam.fieldOfView; var target = cam.targetTexture;
+                    Frame(model, aspect, out Vector3 shotPos, out Quaternion shotRot, out string how);
+                    t.SetPositionAndRotation(shotPos, shotRot);
+                    cam.fieldOfView = 22f;
+                    cam.targetTexture = rt;
+                    cam.aspect = aspect;
                     cam.Render();
-                    float bright = Measure(rt);
-                    float ratio = TargetBright / Mathf.Max(bright, 0.004f);
-                    Debug.Log($"[Portraits] operator {index} pass {pass}: brightness {bright:0.000} (light x{lightScale:0.##}, EV {exposureEv:0.#})");
-                    if (ratio > 0.85f && ratio < 1.18f) break;
-                    float want = lightScale * Mathf.Clamp(ratio, 0.05f, 40f);
-                    if (want > 400f) { exposureEv -= Mathf.Log(want / 400f, 2f); want = 400f; }
-                    lightScale = Mathf.Max(0.01f, want);
-                    yield return null;
+                    cam.targetTexture = target;
+                    cam.ResetAspect();
+                    cam.fieldOfView = fov;
+                    t.SetPositionAndRotation(p, q);
+                    Rendered++;
+                    Debug.Log($"[Portraits] operator {index} ({op.displayName}): {how}");
                 }
-                cam.targetTexture = null;
-                Rendered++;
-                Destroy(model);
+                if (model != null) Destroy(model);
+                if (current != null) current.SetActive(currentWasActive);
                 yield return null;
             }
             working = false;
         }
 
-        private void ApplyBrightness()
+        // head and shoulders, from in front of the model: framed on the head bone when there is one, on the body's bounds otherwise
+        private static void Frame(GameObject model, float aspect, out Vector3 pos, out Quaternion rot, out string how)
         {
-            foreach (var (light, lumens) in lights) if (light != null) light.SetIntensity(lumens * lightScale, LightUnit.Lumen);
-            if (exposure != null) exposure.fixedExposure.Override(exposureEv);
-        }
-
-        // the bright end of the middle of the frame (the operator; the corners are background)
-        private static float Measure(RenderTexture rt)
-        {
-            var was = RenderTexture.active;
-            RenderTexture.active = rt;
-            var area = new Rect(rt.width * 0.3f, rt.height * 0.1f, rt.width * 0.4f, rt.height * 0.8f);
-            var tex = new Texture2D(Mathf.Max(1, (int)area.width), Mathf.Max(1, (int)area.height), TextureFormat.RGBA32, false);
-            tex.ReadPixels(area, 0, 0);
-            tex.Apply(false);
-            RenderTexture.active = was;
-            var px = tex.GetPixels32();
-            Destroy(tex);
-            var lum = new float[px.Length];
-            for (int i = 0; i < px.Length; i++) lum[i] = (0.2126f * px[i].r + 0.7152f * px[i].g + 0.0722f * px[i].b) / 255f;
-            System.Array.Sort(lum);
-            return lum.Length > 0 ? lum[(int)(lum.Length * 0.85f)] : 0f;
-        }
-
-        // head and shoulders, framed on the head bone (the model's bounds are not reliable); a wide card shows less of the body
-        private void Frame(GameObject model, float aspect)
-        {
+            float span = aspect >= 2.2f ? 0.55f : 0.95f;   // metres of the body the portrait shows, top to bottom
+            Vector3 focus;
             var anim = model.GetComponentInChildren<Animator>();
             var head = anim != null && anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
-            if (head != null)
-            {
-                float span = aspect >= 2.2f ? 0.55f : 0.95f;             // metres of the body the portrait shows, top to bottom
-                float headTop = head.position.y + 0.14f;
-                float cy = headTop + 0.04f - span * 0.5f;
-                float d = span * 0.5f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-                cam.transform.position = new Vector3(head.position.x, cy, head.position.z - d);
-                cam.transform.rotation = Quaternion.LookRotation(Vector3.forward);
-                return;
-            }
             bool any = false; Bounds b = default;
-            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
-                if (r is ParticleSystemRenderer) continue;
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
-            float h = any ? b.size.y : 1.8f;
-            float top = any ? b.max.y : transform.position.y + 1.8f;
-            float view = (aspect >= 2.2f ? 0.30f : 0.52f) * h;   // the height the portrait shows
-            float centerY = top - view * 0.5f - h * 0.02f;
-            float dist = view * 0.5f / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            Vector3 c = any ? b.center : transform.position;
-            cam.transform.position = new Vector3(c.x, centerY, c.z - dist);
-            cam.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+            if (head != null && (!any || Mathf.Abs(head.position.y - (b.max.y - 0.15f)) < 0.6f))
+            {
+                focus = new Vector3(head.position.x, head.position.y + 0.16f - span * 0.5f, head.position.z);
+                how = $"head bone at {head.position:F2}";
+            }
+            else if (any)
+            {
+                float top = Mathf.Min(b.max.y, b.min.y + 1.95f);
+                focus = new Vector3(b.center.x, top - span * 0.5f, b.center.z);
+                how = $"bounds {b.min:F2}..{b.max:F2}";
+            }
+            else { focus = model.transform.position + Vector3.up * 1.4f; how = "no renderers"; }
+            float d = span * 0.5f / Mathf.Tan(22f * 0.5f * Mathf.Deg2Rad);
+            Vector3 front = model.transform.forward; front.y = 0f; front.Normalize();   // the model faces its own forward
+            pos = focus + front * d;
+            rot = Quaternion.LookRotation(-front);
+            how += $", camera {d:F2} m in front";
         }
     }
 }
