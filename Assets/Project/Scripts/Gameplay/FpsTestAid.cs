@@ -261,6 +261,7 @@ namespace Railbound.Gameplay
         {
             var seen = new Dictionary<JUCharacterController, int>();
             var good = new Dictionary<JUCharacterController, int>();
+            var leftSeen = new Dictionary<JUCharacterController, string>();
             JUCharacterController shotOf = null;
             float t = 0f;
             while (t < 70f)
@@ -273,6 +274,7 @@ namespace Railbound.Gameplay
                     var l = c.Inventory.HoldableItemInUseInLeftHand;
                     seen[c] = (seen.TryGetValue(c, out int n) ? n : 0) + 1;
                     if (l != null && l == r.DualItemToWielding && l.gameObject.activeInHierarchy) good[c] = (good.TryGetValue(c, out int g) ? g : 0) + 1;
+                    else leftSeen[c] = l == null ? "empty" : $"{l.name} (active {l.gameObject.activeInHierarchy}, unlocked {l.Unlocked}, partner {l == r.DualItemToWielding})";
                     if (shotOf == null && t > 3f) shotOf = c;
                 }
                 if (shotOf != null && t > 6f) { yield return SideShot("remote_dual", shotOf.transform); shotOf = null; t += 1f; }
@@ -282,7 +284,7 @@ namespace Railbound.Gameplay
             foreach (var kv in seen)
             {
                 int g = good.TryGetValue(kv.Key, out int x) ? x : 0;
-                Line($"{kv.Key.name}: held the P226 Dual in {kv.Value} looks, the left pistol too in {g}");
+                Line($"{kv.Key.name}: held the P226 Dual in {kv.Value} looks, the left pistol too in {g}" + (leftSeen.TryGetValue(kv.Key, out string ls) ? "; left hand otherwise: " + ls : ""));
                 if (g >= kv.Value - 1) ok++;   // one look may fall between the switch and the left hand's item
             }
             Check(holders > 0, $"another character held the P226 Dual ({holders})");
