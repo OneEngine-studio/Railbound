@@ -50,6 +50,17 @@ namespace Railbound.Drop
         }
 
         private static string First(string s) { if (string.IsNullOrEmpty(s)) return ""; int n = s.IndexOf('\n'); s = n >= 0 ? s.Substring(0, n) : s; return s.Length > 220 ? s.Substring(0, 220) : s; }
+        // every drop of the local player's health, with where it happened (finds what hurts people in the drop)
+        private float lastHp = -1f;
+        private void Update()
+        {
+            var rider = DropRider.Local;
+            var h = rider != null ? rider.GetComponent<JUHealth>() : null;
+            if (h == null) return;
+            if (lastHp >= 0f && h.Health < lastHp - 0.01f) Line($"health {lastHp:F0} -> {h.Health:F0} ({rider.Phase}, {rider.transform.position:F0}, {rider.HeightAboveGround:F0} m up)");
+            lastHp = h.Health;
+        }
+
         private void Line(string s) { r.AppendLine($"[{Time.realtimeSinceStartup - t0,6:F1}] {s}"); }
         private void Check(bool ok, string what) { if (!ok) fails++; Line((ok ? "PASS " : "FAIL ") + what); }
 
@@ -181,7 +192,7 @@ namespace Railbound.Drop
             Check(rider.Phase == DropPhase.Parachute, "the parachute opened: " + rider.Phase);
             if (mode == "dive") Check(maxFall > DropTuning.FallNeutral + 4f, $"diving falls faster ({maxFall:F1} m/s)");
             if (mode == "open") Check(!rider.ChuteWasAuto && rider.ChuteOpenedHeight > 150f, $"opened by hand at {rider.ChuteOpenedHeight:F0} m");
-            else Check(rider.ChuteWasAuto && Mathf.Abs(rider.ChuteOpenedHeight - DropTuning.AutoDeployHeight) < 15f, $"opened itself near {DropTuning.AutoDeployHeight} m ({rider.ChuteOpenedHeight:F0} m)");
+            else Check(rider.ChuteWasAuto && rider.ChuteOpenedHeight > DropTuning.AutoDeployHeight - 8f && rider.ChuteOpenedHeight < DropTuning.AutoDeployHeight + 40f, $"opened itself at {DropTuning.AutoDeployHeight} m or a little higher after a dive ({rider.ChuteOpenedHeight:F0} m)");
 
             // ---- parachute
             yield return new WaitForSecondsRealtime(1.2f);
@@ -201,7 +212,7 @@ namespace Railbound.Drop
             Line("on the ground: " + State(rider));
             Vector3 p = rider.transform.position;
             float fromCentre = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(route.MapCenter.x, route.MapCenter.z));
-            Check(fromCentre <= route.MapRadius + DropTuning.BoundaryMargin, $"landed inside the map ({fromCentre:F0} m from the centre, radius {route.MapRadius:F0})");
+            Check(fromCentre <= route.MapRadius + 5f, $"landed inside the map ({fromCentre:F0} m from the centre, radius {route.MapRadius:F0})");
             Check(health == null || (health.Health >= hpBefore - 0.01f && !health.IsDead), $"alive and unhurt ({(health != null ? health.Health : 0f):F0} / {hpBefore:F0})");
             Check(!DropCamera.Active, "JU's camera is back");
             var tps = FindFirstObjectByType<TPSCameraController>();
@@ -228,7 +239,7 @@ namespace Railbound.Drop
                 if (x == null || !x.IsBot) continue;
                 if (x.Phase == DropPhase.Landed) landed++; else if (x.Phase == DropPhase.None) none++; else still++;
                 Vector3 bp = x.transform.position;
-                if (Vector2.Distance(new Vector2(bp.x, bp.z), new Vector2(route.MapCenter.x, route.MapCenter.z)) > route.MapRadius + DropTuning.BoundaryMargin) outside++;
+                if (Vector2.Distance(new Vector2(bp.x, bp.z), new Vector2(route.MapCenter.x, route.MapCenter.z)) > route.MapRadius + 5f) outside++;
             }
             Line($"bots: {landed} landed, {still} still in the air, {none} never boarded, {outside} outside the map ({t:F0} s after the local landing)");
             Check(still == 0 && landed > 0, "every bot landed");

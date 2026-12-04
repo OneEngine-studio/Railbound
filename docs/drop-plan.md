@@ -67,6 +67,10 @@ Players can be shot in freefall and under the parachute, as in other battle roya
 - **Missing model or animation:** a warning is logged once, with a fallback: a plain box plane, no canopy model, or no pose.
   The drop still works.
 
+- **Storm and ground guards (found in QA):** the plane flies in from outside the storm's opening ring, and the player and
+  bot "ground guards" put anyone hanging 30 m up back on the ground. Characters in the drop are exempt from storm damage,
+  the zone warnings and both guards.
+
 ## 4. Bots
 
 - Bots board too. Each bot is given a landing spot (its current ground spawn).
@@ -89,12 +93,13 @@ The design adds no new network objects.
 
 - **Plane:** HDRP materials from the supplied textures.
   - The rear ramp (the separate `DropDoor` part) swings open at green light.
-  - Wing-tip contrails, a red/green jump light by the ramp, and a real shadow sweeping across the terrain.
+  - A red/green jump light by the ramp (blinking in the last call), and a real shadow sweeping across the terrain.
+    (Wing-tip contrails: not built yet.)
   - After the route it flies on 600 m and is removed.
 - **Pack:** worn on the back from boarding until landing. The canopy lines attach to it.
 - **Canopy:** the player's own canopy is amber. Everyone else's uses the model's own colours.
-- **Poses:** the project's falling clips: "Falling Forward Idle Loop" for the dive, "Falling Loop" for neutral, and
-  "Falling Idle Pose" under the canopy. The body pitches with the dive.
+- **Poses (as built):** JU's own in-air animation state on every machine. The whole body pitches belly-down (70°, 88° in a
+  dive, 45° braking) and banks with strafing; under the canopy it hangs upright with the hands on the risers (IK).
 
 ## 7. HUD (RB kit, amber accent)
 
@@ -103,7 +108,8 @@ The design adds no new network objects.
 - **Under the banner:** "14 ABOARD".
 - **Right edge:** an altitude bar marking the parachute's opening height, the metres above ground and the fall speed.
 - **Prompts:** "DEPLOY [SPACE]" in freefall, a "STEER [A][D]" hint under the canopy, and nothing once landed.
-- **Minimap:** the route line and a plane icon while aboard. The minimap zooms out to the whole map during the flight.
+- **Minimap and full map:** the route line and a plane marker while aboard and in the air. (As built: the minimap keeps its
+  zoom; the whole route shows on the full map [M]. The drop HUD hides while the full map is open.)
 - **States:** prompts fade 0.2 s; no interface sound on auto-eject, just the wind. Everything follows HUD SCALE and REDUCE MOTION
   (REDUCE MOTION turns off the camera shake and FOV kick).
 
@@ -113,7 +119,8 @@ The design adds no new network objects.
 - Ramp alarm and hydraulics at green light, and a jump whoosh.
 - Wind loop whose volume and brightness follow the fall speed.
 - Canopy open thump and a flutter loop, then a landing thud (the existing `Player_Land`).
-- New clips come from CC0 Freesound recordings, as with the other sound packs, listed in a SOURCES.md.
+- As built: the eight clips (cabin drone, jet, wind, flutter, canopy open, jump, ramp alarm, ramp hydraulics) are synthesized
+  for this game (no third-party recordings), 48 kHz mono, in `Resources/Audio/Drop`. Ground ambience ducks aboard and in the air.
 
 ## 9. Assets
 

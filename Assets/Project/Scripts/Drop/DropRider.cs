@@ -157,6 +157,11 @@ namespace Railbound.Drop
             }
             ShowPhase();
             AnimateBody();
+            if (remoteDamageBackAt > 0f && Time.time >= remoteDamageBackAt && !remoteTaken)
+            {
+                remoteDamageBackAt = -1f;
+                if (fallDamage != null) fallDamage.enabled = true;
+            }
         }
 
         private void LateUpdate()
@@ -305,7 +310,7 @@ namespace Railbound.Drop
             HeightAboveGround = GroundBelow(pos, out _);
             float freefor = (float)(now - jumpedAt);
             bool manual = !IsBot && freefor >= DropTuning.MinFreefallBeforeChute && DeployPressed();
-            float autoAt = IsBot ? botChuteHeight : DropTuning.AutoDeployHeight;
+            float autoAt = (IsBot ? botChuteHeight : DropTuning.AutoDeployHeight) + Mathf.Max(0f, -velocity.y - DropTuning.FallNeutral) * 1.5f;
             if (manual) DeployChute(now, false, "by hand");
             else if (HeightAboveGround <= autoAt) DeployChute(now, true, "at " + autoAt.ToString("F0") + " m");
             else if (freefor > DropTuning.StuckSeconds) Fail("still falling after " + DropTuning.StuckSeconds + " s");
@@ -520,7 +525,7 @@ namespace Railbound.Drop
         {
             if (!r.IsValid) return want;
             Vector3 off = transform.position - r.MapCenter; off.y = 0f;
-            float limit = r.MapRadius + DropTuning.BoundaryMargin;
+            float limit = r.MapRadius - DropTuning.BoundaryMargin;
             if (off.magnitude < limit) return want;
             Vector3 outward = off.normalized;
             float o = Vector3.Dot(new Vector3(want.x, 0f, want.z), outward);
@@ -654,19 +659,29 @@ namespace Railbound.Drop
         }
 
         // a remote copy (puppet) has no physics of its own; it just must not fall or collide while its owner flies it
+        // and no fall or collision damage either: the server's copy of a player is the one whose health counts
         private bool remoteTaken, remoteKinematicWas, remoteGravityWas;
+        private float remoteDamageBackAt = -1f;
         private void TakeRemote()
         {
-            if (remoteTaken || rb == null) return;
+            if (remoteTaken) return;
             remoteTaken = true;
-            remoteKinematicWas = rb.isKinematic; remoteGravityWas = rb.useGravity;
-            rb.isKinematic = true; rb.useGravity = false;
+            remoteDamageBackAt = -1f;
+            if (rb != null)
+            {
+                remoteKinematicWas = rb.isKinematic; remoteGravityWas = rb.useGravity;
+                rb.isKinematic = true; rb.useGravity = false;
+            }
+            if (fallDamage != null) fallDamage.enabled = false;
+            if (cc != null) cc.DisablePhysicalDamage();
         }
         private void GiveRemote()
         {
-            if (!remoteTaken || rb == null) return;
+            if (!remoteTaken) return;
             remoteTaken = false;
-            rb.isKinematic = remoteKinematicWas; rb.useGravity = remoteGravityWas;
+            if (rb != null) { rb.isKinematic = remoteKinematicWas; rb.useGravity = remoteGravityWas; }
+            if (cc != null) { cc.EnablePhysicalDamage(); cc.DisablePhysicalDamageForSeconds(3f); }
+            remoteDamageBackAt = Time.time + 2.5f;   // the landing itself must not count as a fall
         }
 
         private void Hide(bool hidden)

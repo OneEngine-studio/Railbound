@@ -38,11 +38,11 @@ namespace Railbound.Drop
         public const float ChuteForward = 10f, ChuteForwardPull = 13f, ChuteForwardFlare = 4f;
         public const float ChuteTurnRate = 60f;
         public const float ChuteOpenSeconds = 0.8f;
-        public const float ChuteDecel = 30f;
+        public const float ChuteDecel = 40f;
 
         // safety
         public const float StuckSeconds = 90f;
-        public const float BoundaryMargin = 60f;
+        public const float BoundaryMargin = 15f;      // steering out is turned back this far inside the playable circle
         public const float LandHeight = 0.12f;
     }
 
