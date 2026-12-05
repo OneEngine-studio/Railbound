@@ -45,6 +45,8 @@ namespace Railbound.BR
         private readonly NetworkVariable<FixedString32Bytes> skinId = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private string appliedSkin;
+        /// <summary>The skin id this bot wears (as synced), for logs and test aids.</summary>
+        public string SkinId => skinId.Value.ToString();
 
         // item in the right hand (JUInventory switch id, -1 = bare hands)
         private readonly NetworkVariable<int> rightHandItem = new NetworkVariable<int>(

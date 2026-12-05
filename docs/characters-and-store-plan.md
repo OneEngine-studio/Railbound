@@ -41,6 +41,41 @@ Work:
 5. Check: bake log (bones that fell back, scale), lobby screenshots (operator select, Store card portrait), and a local match
    with two clients and bots where each client wears a new skin (`-skin <id>`) and sees the other's skin and bots wearing them.
 
+### 1.3 What went in
+
+| id | name | model | coins (`OPERATOR_PRICES`) |
+|---|---|---|---|
+| `ranger` | Ranger | Male Military Soldier, desert colourway | 3000 |
+| `ranger_urban` | Ranger Urban | same model, the pack's second (urban) colourway of the same atlas | 3000 |
+| `vector` | Vector-08 | Sci-Fi Character 08, outfit 1 | 4000 |
+| `vector_shadow` | Vector-08 Shadow | same, the pack's texture set 2 | 4000 |
+| `vector_arctic` | Vector-08 Arctic | same, the pack's texture set 3 | 4000 |
+
+All five are bot-eligible. The catalog now has 10 usable skins; the lobby Store pages them (two rows of up to 7 cards, `<` `>`).
+
+### 1.4 Measured (Unity 2023.1 batchmode import as Humanoid, `NewOperatorImport` / `CharacterSkinBaker` logs)
+
+| Archive | Humanoid | Triangles | Skinned / static meshes | Size | Textures |
+|---|---|---|---|---|---|
+| Male Military Soldier | valid, 52 bones mapped, none missing | 9,870 | 1 / 0 (65 bones, 121 blend shapes) | 2.01 m bounds, file scale 0.01 | one atlas in two colourways, bump (normal), metallic, AO (PNG) |
+| teci_pilot | no: 0 bones mapped | 30,757 | 0 / 1 | 1.90 m | none (6 empty materials) |
+| CYBORG SOLDIER RX-1000 | maps (45 bones) but only 4 meshes are skinned | 304,093 | 4 / 53 (helmet, chest, hands, fingers, weapon are static) | **21.4 m** bounds | none in the FBX (15 empty materials) |
+| Modern Military Ghillie Soldier | no: 0 bones mapped | 17,326 | 0 / 1 | 1.80 m | base colour, normal |
+| Sci-Fi Character 08 | valid, 52 bones mapped, none missing | 250,243 (every head, hat and bag at once) | 13 / 0 | 1.87 m | 4K TGA sets (3 colour variants) |
+
+Why the three are not usable:
+- **teci_pilot, Ghillie**: no skeleton at all; a static mesh cannot be animated. They need rigging first (mixamo.com), then the
+  normal pipeline.
+- **RX-1000**: 53 of its 57 meshes (armour, helmet, hands and every finger) are static parts parented to bones in Blender's
+  Auto-Rig Pro, which Unity imports as rigid children with a 21 m scale problem; 304k triangles is ten times the budget; and the
+  FBX carries no textures. Fixing it is a modelling job (skin the parts, decimate, bake textures), not an import setting.
+
+Bake results:
+- `ranger`, `ranger_urban`: 9,870 triangles worn, aligned with scale 1.090, 44 limb links re-posed, 0 bones fell back to the hips.
+- `vector*`: left out bags 1-4, bags and belts, hats 1-2, head 1 and the 67k-triangle shoe details 2; body decimated in the
+  editor (`MeshDecimator`) from 61,938 to 24,774 triangles (18,582 collapses, seam and UV-border vertices locked); 37,872
+  triangles worn, scale 1.063, 34 limb links re-posed, 0 bones fell back. Textures resized to 2K and packed into HDRP mask maps.
+
 ## Part 2: OneEngine Store integration
 
 ### 2.1 What the store offers today (`one_engine_store`)
@@ -106,7 +141,7 @@ Work:
 
 ### 2.7 UI (RB UI Kit, design first)
 
-- **Login screen**: left column on the existing key art: RAILBOUND title, a panel "SIGN IN" with ONEENGINE (primary, signal amber),
+- **Login screen**: left column on the login screen (it replaces the old sign-in dock and the centre logo with its status line): RAILBOUND title, a panel "SIGN IN" with ONEENGINE (primary, signal amber),
   GOOGLE (secondary, only when offered), divider, PLAY AS GUEST (ghost). Email form slides in the same panel (220 ms): email,
   password, SIGN IN, CREATE ACCOUNT, FORGOT. Code entry: six boxes. Errors inline under the field, never a blocking popup.
   Started by the launcher: one line "SIGNING IN WITH ONEENGINE" with the spinner, no buttons.

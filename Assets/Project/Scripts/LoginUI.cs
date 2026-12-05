@@ -137,6 +137,8 @@ public partial class LoginUI : MonoBehaviour
         SetAccountLoginPopup(false);
         SetCreateAccountPopup(false);
 
+        SetupStorePanel();
+
         // also listen to service success for fallback nav
         if (AuthenticationService.Instance != null)
         {
@@ -145,6 +147,29 @@ public partial class LoginUI : MonoBehaviour
             // Check server connectivity, then sign in as a guest on its own
             _ = ConnectAndAutoGuestAsync();
         }
+    }
+
+    // ------------------------------------------------------------------ OneEngine Store sign-in (docs/characters-and-store-plan.md, 2.2)
+    // Shown when the game can sign in with the store: started by the OneEngine launcher (--oe-ticket), or this build knows the store's
+    // Platform API (ServerConfig.StoreApiUrl, or -test-store in a test build). It takes the place of the scene's login dock. Without
+    // either, nothing changes: the player signs in as a guest as before.
+    private Railbound.UI.OneEngineSignInPanel storePanel;
+
+    private void SetupStorePanel()
+    {
+        var auth = AuthenticationService.Instance;
+        if (auth == null) return;
+        bool launcher = auth.LauncherSignInRunning;
+        if (!launcher && !Railbound.Store.OneEngineApi.Available) return;
+        storePanel = Railbound.UI.OneEngineSignInPanel.CreateForLogin();
+        storePanel.PlayAsGuest = () => auth.LoginAsGuestAsync();
+        // the panel replaces the old sign-in dock and the centre logo with its status line (it shows its own)
+        foreach (var path in new[] { "Canvas/LoginDock", "Canvas/LoginPanel" })
+        {
+            var old = GameObject.Find(path);
+            if (old != null) old.SetActive(false);
+        }
+        if (launcher) storePanel.ShowLauncher(); else storePanel.ShowConnecting();
     }
 
     private void OnDestroy()
@@ -321,17 +346,24 @@ public partial class LoginUI : MonoBehaviour
     private async System.Threading.Tasks.Task ConnectAndAutoGuestAsync()
     {
         bool reachable = await CheckServerConnection();
-        if (!reachable || !autoGuestLogin) return;
+        if (!reachable) return;
 
         var auth = AuthenticationService.Instance;
-        // let a saved session be restored first; a restored session already leads to the lobby
+        // let a saved session be restored first (and the launcher's sign-in finish); either one already leads to the lobby
         float waited = 0f;
-        while (auth != null && !auth.IsAuthenticationReady && waited < 5f)
+        while (auth != null && (!auth.IsAuthenticationReady || auth.LauncherSignInRunning) && waited < 30f)
         {
             await System.Threading.Tasks.Task.Yield();
             waited += Time.unscaledDeltaTime;
         }
         if (this == null || auth == null || auth.IsAuthenticated) return;
+        if (storePanel != null)
+        {
+            SetLoading(false);
+            storePanel.ShowChoice(auth.LauncherSignInError.Length > 0 ? auth.LauncherSignInError : null);
+            return;
+        }
+        if (!autoGuestLogin) return;
 
         Debug.Log("[LoginUI] Signing in as guest (device auth)...");
         SetError(null);
@@ -368,6 +400,7 @@ public partial class LoginUI : MonoBehaviour
 
                 if (www.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
                 {
+                    if (storePanel != null) { storePanel.ShowOffline(() => _ = ConnectAndAutoGuestAsync()); return false; }
                     ShowErrorPopup("UNABLE TO CONNECT",
                         "We couldn't reach the Railbound servers. Check your internet connection and try again.",
                         "error", "retry_only", () => _ = ConnectAndAutoGuestAsync());
@@ -389,6 +422,7 @@ public partial class LoginUI : MonoBehaviour
             if (this == null) return false;
             SetLoading(false);
             Debug.LogWarning($"[LoginUI] Server check failed: {ex.Message}");
+            if (storePanel != null) { storePanel.ShowOffline(() => _ = ConnectAndAutoGuestAsync()); return false; }
             ShowErrorPopup("CONNECTION ERROR",
                 "We couldn't reach the Railbound servers. Check your internet connection and try again.",
                 "error", "retry_only", () => _ = ConnectAndAutoGuestAsync());

@@ -67,7 +67,7 @@ namespace Railbound.Social
     public sealed class SocialService : MonoBehaviour
     {
         // notification codes of the module (Nakama's own are negative: -2 friend request ...)
-        public const int NoteMatchResult = 100, NoteLevelUp = 101, NoteWeaponLevelUp = 102, NoteTierReached = 103,
+        public const int NoteMatchResult = 100, NoteLevelUp = 101, NoteWeaponLevelUp = 102, NoteTierReached = 103, NoteAchievement = 104,
                          NoteLeaderboardReward = 110, NoteGift = 120, NoteAnnouncement = 130, NoteChatMuted = 140, NoteChatMention = 141,
                          NoteFriendRequest = -2, NoteFriendAccepted = -3, NotePartyInvite = 150;
         public static readonly string[] Rooms = { "global", "lfg", "help" };

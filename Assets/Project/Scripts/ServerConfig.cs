@@ -11,6 +11,12 @@ public static class ServerConfig
     public const int NakamaPort = 443;
     public const string NakamaServerKey = "defaultkey";
 
+    // OneEngine Store Platform API (accounts, launch tickets) for the in-game "SIGN IN WITH ONEENGINE". Empty until the Platform API
+    // is deployed: the login screen then offers only the guest sign-in, as before. Starting from the OneEngine launcher (--oe-ticket)
+    // does not need it (Nakama redeems the ticket itself). Test builds can point at a Platform API on this machine with -test-store.
+    public const string StoreApiUrl = "";
+    public const string StoreProductId = "railbound";
+
     // Fallback address of a game server when no server was allocated (direct join). Normally Nakama's "railbound_allocate"
     // returns the real host and UDP port (Agones range 7000-8000). This is the AWS k3s master's Elastic IP (infra-railbound, eip.tf),
     // which no longer changes when the cluster is stopped and started.

@@ -72,7 +72,10 @@ public class AuthenticationService : MonoBehaviour
         DontDestroyOnLoad(gameObject);
         ReadTestBackend();
         InitClient();
-        if (TestBackend) { IsAuthenticationReady = true; _ = LoginAsGuestAsync(); }   // test builds: straight in as a throwaway guest
+        LauncherTicket = ReadLauncherTicket();
+        if (!string.IsNullOrEmpty(LauncherTicket)) _ = SignInFromLauncherAsync();   // started by the OneEngine launcher: its account wins
+        else if (TestBackend && HasArg("-test-login")) IsAuthenticationReady = true;   // test builds: stop at the login screen (nothing restored)
+        else if (TestBackend) { IsAuthenticationReady = true; _ = LoginAsGuestAsync(); }   // test builds: straight in as a throwaway guest
         else if (autoRestoreSession) _ = TryRestoreSessionAsync();
         else IsAuthenticationReady = true;
     }
@@ -111,6 +114,12 @@ public class AuthenticationService : MonoBehaviour
         if (string.IsNullOrEmpty(testDeviceId)) testDeviceId = "test-device-" + Guid.NewGuid().ToString("N");
         TestBackend = true;
         Debug.Log($"[Auth] TEST BACKEND {scheme}://{host}:{port} device={testDeviceId} (nothing is saved)");
+    }
+
+    private static bool HasArg(string name)
+    {
+        foreach (var a in Environment.GetCommandLineArgs()) if (string.Equals(a, name, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 
     private static string ArgValue(string name)
@@ -159,6 +168,8 @@ public class AuthenticationService : MonoBehaviour
             isAuthenticated = true;
             Debug.Log($"[Auth] Session restored user={_session.UserId} username={_session.Username}");
             await EnsureSocketAsync();
+            await RefreshAccountInfoAsync();
+            PlaytimeHeartbeat.EnsureRunning();
             IsAuthenticationReady = true;
             OnLoginSuccess?.Invoke(AuthResult.Success(currentUserId));
             if (autoLoadLobbyOnSuccess && !string.IsNullOrEmpty(lobbySceneName)) LoadLobby();
@@ -274,6 +285,152 @@ public class AuthenticationService : MonoBehaviour
         if (password.Length < 6) return "Password must be at least 6 characters.";
         if (password.Length > 64) return "Password is too long.";
         return null;
+    }
+
+    // ------------------------------------------------------------------ OneEngine Store (docs/characters-and-store-plan.md, 2.2)
+    /// <summary>The launch ticket the OneEngine launcher started the game with (--oe-ticket=...), or "". Used once.</summary>
+    public static string LauncherTicket { get; private set; } = "";
+    /// <summary>True while the sign-in with the launcher's ticket runs (the login screen then shows only that).</summary>
+    public bool LauncherSignInRunning { get; private set; }
+    /// <summary>Why the launcher's sign-in failed ("" when it did not): the login screen shows it with the other ways in.</summary>
+    public string LauncherSignInError { get; private set; } = "";
+
+    /// <summary>The account behind the session: a OneEngine Store account ("oe:" identity) or a guest, and its display name.</summary>
+    public bool IsStoreAccount { get; private set; }
+    public string DisplayName { get; private set; } = "";
+    public event Action AccountInfoChanged;
+
+    /// <summary>
+    /// Offered by the UI: when a NEW store account signs in on a PC that has a guest account, it may take over the guest's progress.
+    /// Gets the new session and the guest device id, returns true when the guest account now belongs to the store account.
+    /// </summary>
+    public static Func<ISession, string, Task<bool>> GuestAdoptionOffer;
+
+    private static string ReadLauncherTicket()
+    {
+        foreach (var a in Environment.GetCommandLineArgs())
+            if (a.StartsWith("--oe-ticket=", StringComparison.Ordinal)) return a.Substring("--oe-ticket=".Length).Trim();
+        return "";
+    }
+
+    private async Task SignInFromLauncherAsync()
+    {
+        string ticket = LauncherTicket;
+        LauncherTicket = "";   // single use: a later sign-in never retries a spent ticket
+        LauncherSignInRunning = true;
+        var r = await LoginWithStoreTicketAsync(ticket);
+        LauncherSignInRunning = false;
+        if (!r.IsSuccess)
+        {
+            LauncherSignInError = r.Error;
+            Debug.LogWarning("[Auth] Launcher sign-in failed: " + r.Error);
+            // nothing else signs in on its own: the login screen shows the error and the other ways in (a saved session still works)
+            if (!TestBackend && autoRestoreSession) await TryRestoreSessionAsync(); else IsAuthenticationReady = true;
+        }
+    }
+
+    /// <summary>
+    /// Signs in to Nakama with a OneEngine launch ticket (from the launcher, or one the game got from the store). Nakama redeems the
+    /// ticket with the store and opens the account "oe:&lt;store user&gt;", creating it on the first sign-in.
+    /// </summary>
+    public async Task<AuthResult> LoginWithStoreTicketAsync(string ticket)
+    {
+        if (string.IsNullOrEmpty(ticket)) return AuthResult.Failure("No OneEngine sign-in ticket.");
+        InitClient();
+        try
+        {
+            var s = await _client.AuthenticateCustomAsync(ticket, null, true);
+            string guest = GuestDeviceId();
+            if (s.Created && GuestAdoptionOffer != null && !string.IsNullOrEmpty(guest))
+            {
+                bool moved = false;
+                try { moved = await GuestAdoptionOffer(s, guest); }
+                catch (Exception ex) { Debug.LogWarning("[Auth] Guest progress offer failed: " + ex.Message); }
+                if (moved)
+                {
+                    // the empty store account is gone and its identity now opens the guest account: sign in to that one
+                    s = await _client.AuthenticateDeviceAsync(guest, null, false);
+                    Debug.Log("[Auth] Guest progress moved to the OneEngine account " + s.UserId);
+                }
+            }
+            if (!TestBackend) PlayerPrefs.SetString(LoginMethodKey, "oneengine");
+            return await HandleNewSessionAsync(s);
+        }
+        catch (ApiResponseException apiEx)
+        {
+            var fail = AuthResult.Failure(StoreError(apiEx.Message));
+            Debug.LogWarning($"[Auth] OneEngine sign-in failed: {apiEx.Message} (code {apiEx.StatusCode})");
+            OnLoginFailed?.Invoke(fail.Error);
+            return fail;
+        }
+        catch (Exception ex)
+        {
+            var fail = AuthResult.Failure("OneEngine sign-in failed: " + ex.Message);
+            OnLoginFailed?.Invoke(fail.Error);
+            return fail;
+        }
+    }
+
+    /// <summary>Adds a OneEngine identity (from a launch ticket) to the account that is signed in, e.g. a guest's.</summary>
+    public async Task<AuthResult> LinkStoreTicketAsync(string ticket, string storeName = null)
+    {
+        if (_session == null) return AuthResult.Failure("Sign in first.");
+        try
+        {
+            await _client.LinkCustomAsync(_session, ticket);
+            // the account now belongs to the store account: show its name, like a sign-in with OneEngine does (the username stays)
+            if (!string.IsNullOrWhiteSpace(storeName))
+            {
+                try { await _client.UpdateAccountAsync(_session, null, storeName.Trim()); }
+                catch (Exception ex) { Debug.LogWarning("[Auth] Display name after link: " + ex.Message); }
+            }
+            await RefreshAccountInfoAsync();
+            return AuthResult.Success(currentUserId);
+        }
+        catch (ApiResponseException apiEx)
+        {
+            Debug.LogWarning($"[Auth] Link OneEngine failed: {apiEx.Message} (code {apiEx.StatusCode})");
+            string m = apiEx.Message ?? "";
+            if (m.IndexOf("in use", StringComparison.OrdinalIgnoreCase) >= 0 || apiEx.StatusCode == 409 || apiEx.GrpcStatusCode == 6)
+                return AuthResult.Failure("in_use");
+            return AuthResult.Failure(StoreError(m));
+        }
+        catch (Exception ex) { return AuthResult.Failure(ex.Message); }
+    }
+
+    /// <summary>The device id of this PC's guest account, or "" when no guest ever signed in here.</summary>
+    public static string GuestDeviceId()
+    {
+        if (TestBackend) return testDeviceId;
+        return PlayerPrefs.GetString("nakama.device.id", "");
+    }
+
+    /// <summary>Reads whether the account is a store account and its display name (after every sign-in).</summary>
+    public async Task RefreshAccountInfoAsync()
+    {
+        if (_session == null) return;
+        try
+        {
+            var acc = await _client.GetAccountAsync(_session);
+            IsStoreAccount = !string.IsNullOrEmpty(acc.CustomId) && acc.CustomId.StartsWith("oe:", StringComparison.Ordinal);
+            DisplayName = !string.IsNullOrEmpty(acc.User.DisplayName) ? acc.User.DisplayName : acc.User.Username;
+            AccountInfoChanged?.Invoke();
+        }
+        catch (Exception ex) { Debug.LogWarning("[Auth] Account info: " + ex.Message); }
+    }
+
+    // Nakama wraps the module's error ("Error: <message> at redeemTicket (index.js...)"): keep the sentence the module wrote
+    private static string StoreError(string msg)
+    {
+        if (string.IsNullOrEmpty(msg)) return "OneEngine sign-in failed. Try again.";
+        string m = msg;
+        int e = m.IndexOf("Error: ", StringComparison.Ordinal);
+        if (e >= 0) m = m.Substring(e + 7);
+        int at = m.IndexOf(" at ", StringComparison.Ordinal);
+        if (at > 0) m = m.Substring(0, at);
+        m = m.Trim();
+        if (m.Length == 0) return "OneEngine sign-in failed. Try again.";
+        return char.ToUpperInvariant(m[0]) + m.Substring(1) + (m.EndsWith(".") ? "" : ".");
     }
 
     public async Task<AuthResult> LoginAsGuestAsync()
@@ -494,6 +651,8 @@ public class AuthenticationService : MonoBehaviour
         isAuthenticated = false;
         currentUserId = null;
         _session = null;
+        IsStoreAccount = false;
+        DisplayName = "";
         try { _socket?.CloseAsync(); } catch { }
         _socket = null;
         SecureSessionStore.Delete();
@@ -592,6 +751,8 @@ public class AuthenticationService : MonoBehaviour
             Debug.LogWarning("[Auth] Secure session storage is unavailable. The user must log in again next launch.");
         Debug.Log($"[Auth] Success user={session.UserId} username={session.Username} tokenLen={session.AuthToken?.Length}");
         await EnsureSocketAsync();
+        await RefreshAccountInfoAsync();
+        PlaytimeHeartbeat.EnsureRunning();
         IsAuthenticationReady = true;
         var result = AuthResult.Success(currentUserId);
         OnLoginSuccess?.Invoke(result);

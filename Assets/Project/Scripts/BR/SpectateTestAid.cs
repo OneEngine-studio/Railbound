@@ -40,6 +40,14 @@ namespace Railbound.BR
 
             // in play: what the closest fighters hold
             var me = JUGameManager.PlayerController;
+            // every fighter's skin as this client sees it (players: PlayerSkinNet, bots: BRNetBot)
+            var skins = new StringBuilder();
+            foreach (var f in FindObjectsByType<JUCharacterController>(FindObjectsSortMode.None))
+            {
+                var sn = f.GetComponent<Project.Character.PlayerSkinNet>(); var bn = f.GetComponent<BRNetBot>();
+                skins.Append(f == me ? "ME:" : bn != null ? "bot:" : "player:").Append(sn != null ? sn.SkinId : bn != null ? bn.SkinId : "?").Append(' ');
+            }
+            Debug.Log("[SpecTest] skins: " + skins);
             Debug.Log("[SpecTest] in play: " + Describe(Nearest(me, 0)) + " || " + Describe(Nearest(me, 1)) + " || " + Describe(Nearest(me, 2)));
             ScreenCapture.CaptureScreenshot(Path.Combine(dir, "play.png"));
             yield return new WaitForSecondsRealtime(1f);
@@ -92,7 +100,10 @@ namespace Railbound.BR
             if (c == null) return "none";
             var sb = new StringBuilder();
             var inv = c.GetComponent<JUInventory>();
-            sb.Append(c.name).Append(" puppet=").Append(c.IsRemotePuppet).Append(" ctrl=").Append(c.enabled);
+            var skinNet = c.GetComponent<Project.Character.PlayerSkinNet>();
+            var botNet = c.GetComponent<BRNetBot>();
+            sb.Append(c.name).Append(" skin=").Append(skinNet != null ? skinNet.SkinId : botNet != null ? botNet.SkinId : "?");
+            sb.Append(" puppet=").Append(c.IsRemotePuppet).Append(" ctrl=").Append(c.enabled);
             sb.Append(" curR=").Append(inv != null ? inv.CurrentRightHandItemID : -9);
             var item = inv != null ? inv.HoldableItemInUseInRightHand : null;
             sb.Append(" inUse=").Append(item != null ? item.ItemName : "none").Append(" ctrlWeapon=").Append(c.WeaponInUseRightHand != null ? c.WeaponInUseRightHand.ItemName : "none");
