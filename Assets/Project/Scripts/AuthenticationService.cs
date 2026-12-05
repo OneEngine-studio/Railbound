@@ -353,6 +353,13 @@ public class AuthenticationService : MonoBehaviour
                     Debug.Log("[Auth] Guest progress moved to the OneEngine account " + s.UserId);
                 }
             }
+            if (s.Created)   // a new store account (after a guest move, s is the guest's existing account)
+            {
+                // Nakama issued this token before its after-hook gave the new account the store name, so the token still
+                // carries the random username; a refreshed token reads the account as it is now
+                try { s = await _client.SessionRefreshAsync(s); }
+                catch (Exception ex) { Debug.LogWarning("[Auth] Session refresh after the store sign-in: " + ex.Message); }
+            }
             if (!TestBackend) PlayerPrefs.SetString(LoginMethodKey, "oneengine");
             return await HandleNewSessionAsync(s);
         }

@@ -86,7 +86,9 @@ public static class PlayerProfileService
         return null;
     }
 
-    public static async Task SaveAsync(string username, PlayerExperienceLevel experienceLevel, bool isComplete = true)
+    /// <param name="updateAccount">false: only the profile document is written, the Nakama account's username and display name stay
+    /// as they are (an account that already has its name, e.g. a OneEngine account named after the store account)</param>
+    public static async Task SaveAsync(string username, PlayerExperienceLevel experienceLevel, bool isComplete = true, bool updateAccount = true)
     {
         var authentication = AuthenticationService.Instance;
         if (authentication == null || !authentication.IsAuthenticated)
@@ -108,10 +110,11 @@ public static class PlayerProfileService
             version = 1
         };
 
-        await authentication.Client.UpdateAccountAsync(
-            authentication.Session,
-            username: cleanUsername,
-            displayName: cleanUsername);
+        if (updateAccount)
+            await authentication.Client.UpdateAccountAsync(
+                authentication.Session,
+                username: cleanUsername,
+                displayName: cleanUsername);
 
         var writeObject = new WriteStorageObject
         {

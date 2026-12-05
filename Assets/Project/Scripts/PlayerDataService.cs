@@ -88,18 +88,23 @@ public sealed class PlayerDataService : MonoBehaviour
         string user = auth.CurrentUserId;
         try
         {
-            // profile: create it from the session's name when there is none yet (a guest has none)
+            // profile: create it from the account's name when there is none yet (a guest has none). The account is read, not
+            // the session token: a new OneEngine account is renamed by the server after its token was issued. An account
+            // that already has a display name (the store name) keeps its names; only the profile document is written.
             try
             {
                 var profile = await PlayerProfileService.LoadAsync();
                 if (profile == null)
                 {
-                    string name = auth.Session != null ? auth.Session.Username : null;
+                    var account = await auth.Client.GetAccountAsync(auth.Session);
+                    string name = account?.User?.Username;
+                    if (string.IsNullOrWhiteSpace(name)) name = auth.Session != null ? auth.Session.Username : null;
+                    bool named = !string.IsNullOrWhiteSpace(account?.User?.DisplayName);
                     if (!string.IsNullOrWhiteSpace(name))
                     {
                         if (name.Length > 16) name = name.Substring(0, 16);
                         if (name.Length < 3) name = name.PadRight(3, '_');
-                        await PlayerProfileService.SaveAsync(name, PlayerExperienceLevel.Inexpert);
+                        await PlayerProfileService.SaveAsync(name, PlayerExperienceLevel.Inexpert, true, updateAccount: !named);
                     }
                 }
             }
