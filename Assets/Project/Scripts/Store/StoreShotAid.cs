@@ -89,6 +89,7 @@ namespace Railbound.UI
             p.TestPrimary();
             yield return new WaitForSecondsRealtime(0.15f);
             yield return Shot("66_login_creating");
+            yield return ConfirmByMail(p, "66b_login_code_real");
             yield return Lobby();
             if (Hud() == null) { Log("create -> status '" + (p != null ? p.TestStatus : "panel gone") + "'"); yield break; }
             yield return LobbyShots("67", true);
@@ -161,10 +162,40 @@ namespace Railbound.UI
             link.TestShow("Create");
             link.TestFill(Arg("-qa-name"), Arg("-qa-email"), Arg("-qa-pass"));
             link.TestPrimary();
+            yield return ConfirmByMail(link, "84b_link_code_real", false);
             yield return Until(() => link == null, 30f, "the new account was not linked");
             Log("linked: store=" + AuthenticationService.Instance.IsStoreAccount + " name=" + AuthenticationService.Instance.DisplayName);
             yield return new WaitForSecondsRealtime(3f);
             yield return Shot("85_achievements_after_link");
+        }
+
+        // With email confirmation on (production), a new account goes to the code step. -qa-mail-dir is the local mail catcher's
+        // folder (rb-local-stack/mail): the code really sent to -qa-email is read from it, typed in and confirmed.
+        private IEnumerator ConfirmByMail(OneEngineSignInPanel p, string shot, bool lobbyEnds = true)
+        {
+            string dir = Arg("-qa-mail-dir");
+            yield return Until(() => p == null || p.TestMode == "Code" || (lobbyEnds && Hud() != null) || (!lobbyEnds && p.TestMode != "Busy" && p.TestStatus.Length > 0), 30f, "neither the code step nor the lobby came");
+            if (p == null || p.TestMode != "Code") { Log("no code step (email confirmation is off)"); yield break; }
+            yield return new WaitForSecondsRealtime(0.8f);
+            yield return Shot(shot);
+            if (string.IsNullOrEmpty(dir)) { Log("code step, but no -qa-mail-dir to read the code from"); yield break; }
+            string file = System.IO.Path.Combine(dir, Arg("-qa-email").Trim().ToLowerInvariant() + ".txt");
+            string code = null;
+            for (float t = 0; t < 30f && code == null; t += 0.5f)
+            {
+                if (System.IO.File.Exists(file))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText(file), "\"code\":\"(\\d{6})\"");
+                    if (m.Success) code = m.Groups[1].Value;
+                }
+                if (code == null) yield return new WaitForSecondsRealtime(0.5f);
+            }
+            Log("code from the mail catcher: " + (code != null ? "found" : "MISSING"));
+            if (code == null) yield break;
+            p.TestCode(code);
+            p.TestPrimary();
+            yield return Until(() => p == null || p.TestMode != "Busy", 30f, "the code was never checked");
+            Log("code confirmed -> " + (p == null ? "panel closed" : "mode " + p.TestMode + ", status '" + p.TestStatus + "'"));
         }
 
         // the servers do not answer: the panel says so, with a retry

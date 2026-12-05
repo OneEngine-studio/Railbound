@@ -79,11 +79,16 @@ namespace Railbound.UI
             if (fade >= 1f) return;
             fade = Mathf.MoveTowards(fade, 1f, Time.unscaledDeltaTime * 4f);
             float e = 1f - (1f - fade) * (1f - fade);
-            for (int i = 0; i < body.childCount; i++)
+            // staggered entrance that always ends with EVERY card opaque: each card starts `step` later and fades in over 1/1.7
+            // of the run; with many cards the step shrinks so the whole entrance keeps the same length
+            int n = body.childCount;
+            float step = n > 1 ? Mathf.Min(0.082f, 0.5f / (n - 1)) : 0f;
+            float run = e * (1f + step * (n - 1));
+            for (int i = 0; i < n; i++)
             {
                 var item = (RectTransform)body.GetChild(i);
                 var g = item.GetComponent<CanvasGroup>();
-                if (g != null) g.alpha = Mathf.Clamp01(e * 1.7f - i * 0.14f);
+                if (g != null) g.alpha = Mathf.Clamp01((run - i * step) * 1.7f);
             }
         }
 

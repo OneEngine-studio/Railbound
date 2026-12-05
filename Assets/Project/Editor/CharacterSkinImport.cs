@@ -88,7 +88,6 @@ namespace Railbound.Editor
             sb.AppendLine("== striker"); sb.AppendLine(CharacterSkinBaker.Bake("striker", Root + "/jumpsuit-low-poly-game-ready-striker14/source/Striker14.fbx"));
             sb.AppendLine("== cammy"); sb.AppendLine(CharacterSkinBaker.Bake("cammy", Root + "/cammy-game-ready-character/source/RTC7d.fbx", cammy));
             sb.AppendLine("== tactical"); sb.AppendLine(CharacterSkinBaker.Bake("tactical", Root + "/game-ready-low-poly-character-tactical/source/Tactical.fbx", tactical));
-            sb.AppendLine("== swat"); sb.AppendLine(CharacterSkinBaker.Bake("swat", Root + "/game-ready-swat-character/source/Swat.fbx"));
             return sb.ToString();
         }
     }

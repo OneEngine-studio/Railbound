@@ -9,6 +9,23 @@ namespace Railbound.Editor
     {
         private const string CatalogPath = "Assets/Project/Resources/CharacterSkinCatalog.asset";
 
+        /// <summary>Skins that are no longer in the game. A player who still has one equipped gets the starting model
+        /// (CharacterSkins / PrefabOrDefault fall back to it), and the Nakama module no longer sells them.</summary>
+        private static readonly string[] RemovedSkinIds = { "federation", "ghost", "modern_soldier", "swat" };
+
+        /// <summary>Removes the S.W.A.T. operator: its baked skin, its source model folder and its catalog entry.
+        /// Batchmode: -executeMethod Railbound.Editor.CharacterSkinSetup.RemoveSwatOperator</summary>
+        [MenuItem("Tools/Railbound/Characters/Remove S.W.A.T. Operator")]
+        public static void RemoveSwatOperator()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine(DeleteBakedSkin("swat"));
+            const string source = "Assets/Project/character/game-ready-swat-character";
+            sb.AppendLine((AssetDatabase.IsValidFolder(source) && AssetDatabase.DeleteAsset(source) ? "deleted " : "not found ") + source);
+            sb.AppendLine(CreateOrRefreshCatalog());
+            Debug.Log("[CharacterSkinSetup] " + sb);
+        }
+
         private static string Skin(string id) { string p = CharacterSkinBaker.OutputDir + "/Skin_" + id + ".prefab"; return System.IO.File.Exists(p) ? p : null; }
 
         private static GameObject Load(string path) { return AssetDatabase.LoadAssetAtPath<GameObject>(path); }
@@ -35,7 +52,6 @@ namespace Railbound.Editor
             Set("striker", "STRIKER-14", "ASSAULT", Skin("striker"), 3000, false, true, "");
             Set("cammy", "CAMMY", "RECON", Skin("cammy"), 3500, false, true, "");
             Set("tactical", "TACTICAL", "SUPPORT", Skin("tactical"), 3500, false, true, "");
-            Set("swat", "S.W.A.T. OPERATOR", "BREACHER / TACTICAL", Skin("swat"), 3000, false, true, "");
             // December 2026 packs (NewOperatorImport): same prices in the Nakama module's OPERATOR_PRICES (op_<id>)
             Set("ranger", "RANGER", "RIFLEMAN", Skin("ranger"), 3000, false, true, "Male Military Soldier, desert camo.");
             Set("ranger_urban", "RANGER URBAN", "RIFLEMAN", Skin("ranger_urban"), 3000, false, true, "Male Military Soldier, grey digital camo.");
@@ -45,8 +61,8 @@ namespace Railbound.Editor
                 Set(look.id, "VECTOR-08" + suffix, "RECON / TECH", Skin(look.id), 4000, false, true, "Sci-Fi Character 08.");
             }
 
-            // the glb characters (no skeleton) are gone
-            catalog.entries.RemoveAll(e => e != null && (e.id == "federation" || e.id == "ghost" || e.id == "modern_soldier"));
+            // the glb characters (no skeleton) are gone, and so is the S.W.A.T. operator (dropped December 2026)
+            catalog.entries.RemoveAll(e => e != null && System.Array.IndexOf(RemovedSkinIds, e.id) >= 0);
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             int usable = 0; foreach (var e in catalog.entries) if (e.Usable) usable++;

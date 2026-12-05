@@ -177,6 +177,7 @@ namespace Railbound.UI
         public void TestFill(params string[] values) { for (int i = 0; i < values.Length && i < fields.Count; i++) fields[i].text = values[i]; }
         public void TestPrimary() { if (primary != null) primary.Press(); }
         public void TestGuest() => _ = GuestAsync();
+        public void TestCode(string code) { if (codeInput != null) codeInput.text = code; }
 
         // ------------------------------------------------------------------ steps
         private void Show(Mode m)
