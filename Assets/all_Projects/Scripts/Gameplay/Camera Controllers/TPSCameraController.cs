@@ -65,6 +65,8 @@ namespace JUTPS.CameraSystems
         // on a smoothly interpolated body with the spine's offset smoothed, then laid on the body as drawn so the character holds still.
         [Header("Steady Follow (Railbound)")]
         public bool SteadyFollow = true;
+        [Tooltip("Smooths the spine's bob and sway out of the camera while moving on foot (seconds, 0 = follow the spine bone as is).")]
+        public float SpineSmoothing = 0.25f;
 
         private Vector3 bodyPrev, bodyCurr, adsOffset, adsLocalAverage, adsVelocity;
         private float bodyCurrTime = -1f, chestHeight = 1.4f, bodyHeight;
