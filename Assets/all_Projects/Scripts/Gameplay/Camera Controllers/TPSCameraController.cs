@@ -288,7 +288,13 @@ namespace JUTPS.CameraSystems
                 followPos = followOn ? target : transform.position - body.position + smoothBody;   // first frame: start where the pivot is
                 followOn = true;
             }
-            else followPos = target;
+            else if (dt > 0f)
+            {
+                // the same lag as JU's per-physics-step lerp (MovementSpeed x fixed step), made frame-rate independent
+                float step = Mathf.Clamp(GetCurrentCameraState.MovementSpeed * Time.fixedDeltaTime, 0f, 0.999f);
+                float rate = -Mathf.Log(1f - step) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
+                followPos = Vector3.Lerp(followPos, target, 1f - Mathf.Exp(-rate * dt));
+            }
 
             transform.position = followPos;
         }
