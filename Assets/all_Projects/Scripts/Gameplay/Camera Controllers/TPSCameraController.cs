@@ -248,6 +248,7 @@ namespace JUTPS.CameraSystems
         protected virtual void LateUpdate()
         {
             if (mCamera == null) return;
+            if (FollowsSteadily) FollowBodySteadily();
             bool inSights = ScopeActive;
             SightMotionBlur(inSights);
             if (inSights) { SetCameraToScopePosition(); return; }
