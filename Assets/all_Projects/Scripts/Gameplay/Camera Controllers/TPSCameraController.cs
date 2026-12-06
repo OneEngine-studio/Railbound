@@ -265,7 +265,9 @@ namespace JUTPS.CameraSystems
             {
                 if (!SteadyFollow || characterTarget == null || TargetToFollow == null) return false;
                 var c = characterTarget;
-                return !(c.IsDead || c.IsRagdolled || c.IsDriving);
+                if (c.IsDead || c.IsRagdolled || c.IsDriving) return false;
+                DriveVehicles drive = c.DriveVehicleAbility;
+                return !(drive && drive.IsDriving);
             }
         }
 
