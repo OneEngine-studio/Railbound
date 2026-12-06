@@ -67,6 +67,8 @@ namespace JUTPS.CameraSystems
         public bool SteadyFollow = true;
         [Tooltip("Smooths the spine's bob and sway out of the camera while moving on foot (seconds, 0 = follow the spine bone as is).")]
         public float SpineSmoothing = 0.25f;
+        private Vector3 followPos, spineLocal;
+        private bool followOn;
 
         private Vector3 bodyPrev, bodyCurr, adsOffset, adsLocalAverage, adsVelocity;
         private float bodyCurrTime = -1f, chestHeight = 1.4f, bodyHeight;
