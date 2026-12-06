@@ -234,6 +234,7 @@ namespace JUTPS.CameraSystems
                     SetPivotCameraPosition(GetCurrentCameraState.GetCameraPivotPosition(driveAbility.CurrentVehicle.transform), true);
                     if (EnableVehicleAutoRotation) DrivingVehicleAutoRotation(driveAbility.CurrentVehicle);
                 }
+                else if (FollowsSteadily) return;   // placed in LateUpdate (FollowBodySteadily)
                 else if (TargetToFollow != null)
                 {
                     SetPivotCameraPosition(GetCurrentCameraState.GetCameraPivotPosition(TargetToFollow), true);
