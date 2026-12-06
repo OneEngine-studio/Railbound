@@ -271,6 +271,22 @@ namespace JUTPS.CameraSystems
             }
         }
 
+        private void FollowBodySteadily()
+        {
+            var c = characterTarget;
+            Transform body = c.transform;
+            Vector3 smoothBody = SmoothBodyPosition();
+
+            // where JU aimed the pivot (the spine plus the state's offsets), measured from the feet in the body's frame
+            Vector3 local = Quaternion.Inverse(body.rotation) * (GetCurrentCameraState.GetCameraPivotPosition(TargetToFollow) - body.position);
+            spineLocal = local;
+            Vector3 target = smoothBody + body.rotation * spineLocal;
+            followPos = target;
+            followOn = true;
+
+            transform.position = followPos;
+        }
+
         public override void RecoilReaction(float Force)
         {
             base.RecoilReaction(Force);
