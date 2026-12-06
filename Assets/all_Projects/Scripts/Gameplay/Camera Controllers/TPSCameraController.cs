@@ -58,6 +58,14 @@ namespace JUTPS.CameraSystems
         [Tooltip("No motion blur on this camera while looking down the sights.")]
         public bool NoMotionBlurInSights = true;
 
+        // ------------------------------------------------------------------ Railbound: steady follow on foot
+        // JU moved the pivot only in FixedUpdate, toward the animated spine bone: the run cycle's bob and sway went straight into the
+        // view, sampled at the physics rate out of step with the frames, and the body (not interpolated) stepped against the lagging
+        // pivot. Running shook the camera. Now the pivot is placed every frame in LateUpdate: the same follow lag as before, computed
+        // on a smoothly interpolated body with the spine's offset smoothed, then laid on the body as drawn so the character holds still.
+        [Header("Steady Follow (Railbound)")]
+        public bool SteadyFollow = true;
+
         private Vector3 bodyPrev, bodyCurr, adsOffset, adsLocalAverage, adsVelocity;
         private float bodyCurrTime = -1f, chestHeight = 1.4f, bodyHeight;
         private bool adsOn, adsBlurOff;
