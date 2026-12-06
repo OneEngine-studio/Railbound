@@ -237,6 +237,7 @@ namespace JUTPS.CameraSystems
                 else if (FollowsSteadily) return;   // placed in LateUpdate (FollowBodySteadily)
                 else if (TargetToFollow != null)
                 {
+                    followOn = false;
                     SetPivotCameraPosition(GetCurrentCameraState.GetCameraPivotPosition(TargetToFollow), true);
                 }
             }
@@ -249,7 +250,7 @@ namespace JUTPS.CameraSystems
         protected virtual void LateUpdate()
         {
             if (mCamera == null) return;
-            if (FollowsSteadily) FollowBodySteadily();
+            if (FollowsSteadily) FollowBodySteadily(); else followOn = false;
             bool inSights = ScopeActive;
             SightMotionBlur(inSights);
             if (inSights) { SetCameraToScopePosition(); return; }
