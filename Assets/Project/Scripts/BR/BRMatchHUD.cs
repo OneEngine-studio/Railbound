@@ -403,7 +403,9 @@ namespace Railbound.BR
                 endMatchVal.text = Mmss(matchLength);
                 int listed = FillStandings(c);
                 standingsRows.parent.gameObject.SetActive(listed > 1);
-                endMain.anchoredPosition = new Vector2(listed > 1 ? -215f : 0f, 0f);
+                // the column fills the space left of the standings (panel 390 wide, 70 from the edge), so everything centres in it
+                endMain.offsetMin = Vector2.zero;
+                endMain.offsetMax = new Vector2(listed > 1 ? -(390f + 70f) : 0f, 0f);
                 HideOtherScreens();
 
                 // XP and coins for this match. On a dedicated server the SERVER reports the result to Nakama and Nakama pays it: this screen
