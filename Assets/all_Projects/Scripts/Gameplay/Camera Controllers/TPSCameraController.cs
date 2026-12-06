@@ -258,6 +258,17 @@ namespace JUTPS.CameraSystems
             SetFieldOfView(GetCurrentCameraState.CameraFieldOfView);
         }
 
+        /// <summary>On foot and alive: the pivot follows the body every frame (dead, ragdolled or driving keeps JU's own follow).</summary>
+        private bool FollowsSteadily
+        {
+            get
+            {
+                if (!SteadyFollow || characterTarget == null || TargetToFollow == null) return false;
+                var c = characterTarget;
+                return !(c.IsDead || c.IsRagdolled || c.IsDriving);
+            }
+        }
+
         public override void RecoilReaction(float Force)
         {
             base.RecoilReaction(Force);
