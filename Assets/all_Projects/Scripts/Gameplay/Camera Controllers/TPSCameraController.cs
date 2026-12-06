@@ -296,7 +296,9 @@ namespace JUTPS.CameraSystems
                 followPos = Vector3.Lerp(followPos, target, 1f - Mathf.Exp(-rate * dt));
             }
 
-            transform.position = followPos;
+            // the lag is measured on the smooth body and laid on the body as drawn: the character keeps still on screen
+            Vector3 pivot = body.position + (followPos - smoothBody);
+            transform.position = pivot;
         }
 
         public override void RecoilReaction(float Force)
