@@ -286,6 +286,7 @@ namespace JUTPS.CameraSystems
             if (!followOn || SpineSmoothing <= 0f) spineLocal = local;
             else if (dt > 0f) spineLocal = Vector3.Lerp(spineLocal, local, 1f - Mathf.Exp(-dt / SpineSmoothing));
             Vector3 target = smoothBody + body.rotation * spineLocal;
+
             if (!followOn || (target - followPos).sqrMagnitude > 25f)
             {
                 followPos = followOn ? target : transform.position - body.position + smoothBody;   // first frame: start where the pivot is
