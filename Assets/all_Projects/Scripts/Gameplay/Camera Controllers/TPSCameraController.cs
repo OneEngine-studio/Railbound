@@ -58,6 +58,18 @@ namespace JUTPS.CameraSystems
         [Tooltip("No motion blur on this camera while looking down the sights.")]
         public bool NoMotionBlurInSights = true;
 
+        // ------------------------------------------------------------------ Railbound: steady follow on foot
+        // JU moved the pivot only in FixedUpdate, toward the animated spine bone: the run cycle's bob and sway went straight into the
+        // view, sampled at the physics rate out of step with the frames, and the body (not interpolated) stepped against the lagging
+        // pivot. Running shook the camera. Now the pivot is placed every frame in LateUpdate: the same follow lag as before, computed
+        // on a smoothly interpolated body with the spine's offset smoothed, then laid on the body as drawn so the character holds still.
+        [Header("Steady Follow (Railbound)")]
+        public bool SteadyFollow = true;
+        [Tooltip("Smooths the spine's bob and sway out of the camera while moving on foot (seconds, 0 = follow the spine bone as is).")]
+        public float SpineSmoothing = 0.25f;
+        private Vector3 followPos, spineLocal;
+        private bool followOn;
+
         private Vector3 bodyPrev, bodyCurr, adsOffset, adsLocalAverage, adsVelocity;
         private float bodyCurrTime = -1f, chestHeight = 1.4f, bodyHeight;
         private bool adsOn, adsBlurOff;
@@ -222,8 +234,10 @@ namespace JUTPS.CameraSystems
                     SetPivotCameraPosition(GetCurrentCameraState.GetCameraPivotPosition(driveAbility.CurrentVehicle.transform), true);
                     if (EnableVehicleAutoRotation) DrivingVehicleAutoRotation(driveAbility.CurrentVehicle);
                 }
+                else if (FollowsSteadily) return;   // placed in LateUpdate (FollowBodySteadily)
                 else if (TargetToFollow != null)
                 {
+                    followOn = false;
                     SetPivotCameraPosition(GetCurrentCameraState.GetCameraPivotPosition(TargetToFollow), true);
                 }
             }
@@ -236,6 +250,7 @@ namespace JUTPS.CameraSystems
         protected virtual void LateUpdate()
         {
             if (mCamera == null) return;
+            if (FollowsSteadily) FollowBodySteadily(); else followOn = false;
             bool inSights = ScopeActive;
             SightMotionBlur(inSights);
             if (inSights) { SetCameraToScopePosition(); return; }
@@ -244,6 +259,50 @@ namespace JUTPS.CameraSystems
             SetCameraPosition(GetCurrentCameraState.GetCameraPosition(mCamera.transform), false);
             SetCameraCollision(GetCurrentCameraState.CollisionLayers);
             SetFieldOfView(GetCurrentCameraState.CameraFieldOfView);
+        }
+
+        /// <summary>On foot and alive: the pivot follows the body every frame (dead, ragdolled or driving keeps JU's own follow).</summary>
+        private bool FollowsSteadily
+        {
+            get
+            {
+                if (!SteadyFollow || characterTarget == null || TargetToFollow == null) return false;
+                var c = characterTarget;
+                if (c.IsDead || c.IsRagdolled || c.IsDriving) return false;
+                DriveVehicles drive = c.DriveVehicleAbility;
+                return !(drive && drive.IsDriving);
+            }
+        }
+
+        private void FollowBodySteadily()
+        {
+            var c = characterTarget;
+            Transform body = c.transform;
+            float dt = Time.deltaTime;
+            Vector3 smoothBody = SmoothBodyPosition();
+
+            // where JU aimed the pivot (the spine plus the state's offsets), measured from the feet in the body's frame
+            Vector3 local = Quaternion.Inverse(body.rotation) * (GetCurrentCameraState.GetCameraPivotPosition(TargetToFollow) - body.position);
+            if (!followOn || SpineSmoothing <= 0f) spineLocal = local;
+            else if (dt > 0f) spineLocal = Vector3.Lerp(spineLocal, local, 1f - Mathf.Exp(-dt / SpineSmoothing));
+            Vector3 target = smoothBody + body.rotation * spineLocal;
+
+            if (!followOn || (target - followPos).sqrMagnitude > 25f)
+            {
+                followPos = followOn ? target : transform.position - body.position + smoothBody;   // first frame: start where the pivot is
+                followOn = true;
+            }
+            else if (dt > 0f)
+            {
+                // the same lag as JU's per-physics-step lerp (MovementSpeed x fixed step), made frame-rate independent
+                float step = Mathf.Clamp(GetCurrentCameraState.MovementSpeed * Time.fixedDeltaTime, 0f, 0.999f);
+                float rate = -Mathf.Log(1f - step) / Mathf.Max(Time.fixedDeltaTime, 1e-4f);
+                followPos = Vector3.Lerp(followPos, target, 1f - Mathf.Exp(-rate * dt));
+            }
+
+            // the lag is measured on the smooth body and laid on the body as drawn: the character keeps still on screen
+            Vector3 pivot = body.position + (followPos - smoothBody);
+            if (transform.position != pivot) { OnCameraMove(); transform.position = pivot; }
         }
 
         public override void RecoilReaction(float Force)
