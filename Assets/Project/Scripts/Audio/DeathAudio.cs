@@ -63,6 +63,11 @@ namespace Railbound.Gameplay
 
         private void OnSceneLoaded(Scene s, LoadSceneMode m)
         {
+            // back in the lobby (the match is over): the sting has long ended, or should end now. Before, the 3.5 s close with its
+            // muffled-to-open sweep ran here too, so the lobby always started muffled and the sting trailed into it.
+            bool lobby = s.name.IndexOf("Lobby", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            if (lobby && (source == null || !source.isPlaying)) { Destroy(gameObject); return; }
+            if (lobby) { closeTime = 0.4f; muffledCutoff = 22000f; }
             // the player respawned: close the sound slowly from here on
             respawned = true;
             closeProgress = 0f;

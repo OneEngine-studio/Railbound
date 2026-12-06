@@ -45,6 +45,15 @@ public class JUNetworkPlayer : NetworkBehaviour
     public Railbound.BR.PuppetPose PoseValue => pose.Value;
     private bool isPuppet;
 
+    // where the player is in the match's opening drop (Railbound.Drop.DropPhase), written by its owner, who flies the drop
+    private readonly NetworkVariable<byte> dropPhase = new NetworkVariable<byte>(
+        0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    public byte DropPhaseValue
+    {
+        get => IsSpawned ? dropPhase.Value : (byte)0;
+        set { if (IsSpawned && IsOwner && dropPhase.Value != value) dropPhase.Value = value; }
+    }
+
     private void Awake()
     {
         characterController = GetComponent<JUCharacterController>();
@@ -358,7 +367,7 @@ public class JUNetworkPlayer : NetworkBehaviour
         if (Time.unscaledTime < nextGroundCheck || rb == null) return;
         nextGroundCheck = Time.unscaledTime + 0.5f;
         var terrain = Terrain.activeTerrain;
-        if (terrain == null || (health != null && health.IsDead)) { airborneSince = -1f; return; }
+        if (terrain == null || (health != null && health.IsDead) || Railbound.Drop.DropRider.IsDropping(gameObject)) { airborneSince = -1f; return; }
 
         Vector3 p = transform.position;
         float ground = terrain.SampleHeight(p) + terrain.transform.position.y;

@@ -34,6 +34,8 @@ namespace Railbound.UI
         private bool subscribed;
         private bool buyBusy;
         private string statusMessage = "";
+        private int page;
+        private const int MaxCols = 7;
 
         protected override void BuildContent(RectTransform c)
         {
@@ -44,6 +46,7 @@ namespace Railbound.UI
         protected override void OnOpened()
         {
             tab = 0;
+            page = 0;
             statusMessage = "";
             var preview = LobbyCharacterPreviewManager.Instance;
             if (preview != null && !subscribed) { preview.OnOperatorChanged += OnOperatorChanged; subscribed = true; }
@@ -76,11 +79,16 @@ namespace Railbound.UI
             if (fade >= 1f) return;
             fade = Mathf.MoveTowards(fade, 1f, Time.unscaledDeltaTime * 4f);
             float e = 1f - (1f - fade) * (1f - fade);
-            for (int i = 0; i < body.childCount; i++)
+            // staggered entrance that always ends with EVERY card opaque: each card starts `step` later and fades in over 1/1.7
+            // of the run; with many cards the step shrinks so the whole entrance keeps the same length
+            int n = body.childCount;
+            float step = n > 1 ? Mathf.Min(0.082f, 0.5f / (n - 1)) : 0f;
+            float run = e * (1f + step * (n - 1));
+            for (int i = 0; i < n; i++)
             {
                 var item = (RectTransform)body.GetChild(i);
                 var g = item.GetComponent<CanvasGroup>();
-                if (g != null) g.alpha = Mathf.Clamp01(e * 1.7f - i * 0.14f);
+                if (g != null) g.alpha = Mathf.Clamp01((run - i * step) * 1.7f);
             }
         }
 
@@ -115,19 +123,27 @@ namespace Railbound.UI
             if (!string.IsNullOrEmpty(statusMessage))
                 LabelC(body, statusMessage, 16, true, Color.white, new Vector2(0f, -374f), new Vector2(1500f, 26f));
 
-            const int cols = 5;
-            int rows = (n + cols - 1) / cols;
-            float cardW = 336f, gap = 20f;
+            // up to 5 operators: one row of tall cards; more: two rows, as many columns as that needs (up to 7), and pages past 14
+            const float gap = 20f;
+            int cols = n <= 5 ? n : Mathf.Clamp((n + 1) / 2, 5, MaxCols);
+            int perPage = n <= 5 ? n : cols * 2;
+            int pages = (n + perPage - 1) / perPage;
+            page = Mathf.Clamp(page, 0, pages - 1);
+            int first = page * perPage, shown = Mathf.Min(perPage, n - first);
+            int rows = n <= 5 ? 1 : 2;
+            float cardW = Mathf.Min(336f, (body.sizeDelta.x - 120f * (pages > 1 ? 1 : 0) - (cols - 1) * gap) / cols);
             float cardH = rows == 1 ? 640f : 340f;   // two rows must fit between the tab strip and the hint line
-            float totalW = Mathf.Min(n, cols) * cardW + (Mathf.Min(n, cols) - 1) * gap;
+            int usedCols = Mathf.Min(shown, cols);
+            float totalW = usedCols * cardW + (usedCols - 1) * gap;
             float x0 = -totalW * 0.5f + cardW * 0.5f;
             float top = (rows * cardH + (rows - 1) * gap) * 0.5f;
+            if (pages > 1) BuildPager(pages, totalW);
 
-            for (int i = 0; i < n; i++)
+            for (int i = first; i < first + shown; i++)
             {
                 var op = preview.GetOperator(i);
                 if (op == null) continue;
-                int col = i % cols, row = i / cols;
+                int col = (i - first) % cols, row = (i - first) / cols;
                 var card = NewRect("Operator " + i, body, new Vector2(0.5f, 0.5f), new Vector2(cardW, cardH), new Vector2(x0 + col * (cardW + gap), top - cardH * 0.5f - row * (cardH + gap)));
                 card.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
                 bool equipped = i == preview.EquippedOperatorIndex;
@@ -157,6 +173,7 @@ namespace Railbound.UI
 
                 float y = posterY - posterH * 0.5f - 44f;
                 var nm = LabelC(card, (op.displayName ?? "OPERATOR").ToUpperInvariant(), 26, true, Color.white, new Vector2(0f, y), new Vector2(cardW - 30f, 40f)); nm.characterSpacing = 6f;
+                nm.enableAutoSizing = true; nm.fontSizeMin = 16f; nm.fontSizeMax = 26f;   // long names (VECTOR-08 SHADOW) on narrow cards
                 y -= 32f;
                 LabelC(card, (op.roleCategory ?? "").ToUpperInvariant(), 15, false, Dim, new Vector2(0f, y), new Vector2(cardW - 30f, 24f));
 
@@ -202,6 +219,28 @@ namespace Railbound.UI
                 }
             }
         }
+
+        // page arrows either side of the grid and "1 / 2" under it
+        private void BuildPager(int pages, float gridW)
+        {
+            float x = gridW * 0.5f + 50f;
+            var prev = MakeButton(body, "<", new Vector2(-x, 0f), new Vector2(56f, 120f), false, () => TurnPage(-1), 28f);
+            var next = MakeButton(body, ">", new Vector2(x, 0f), new Vector2(56f, 120f), false, () => TurnPage(1), 28f);
+            if (page == 0) Disable(prev);
+            if (page == pages - 1) Disable(next);
+            LabelC(body, (page + 1) + " / " + pages, 14, true, Dim, new Vector2(0f, -352f), new Vector2(200f, 22f));
+        }
+
+        private void Disable(Button b)
+        {
+            b.interactable = false;
+            b.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.06f);
+            b.GetComponentInChildren<TextMeshProUGUI>().color = Faint;
+        }
+
+        private void TurnPage(int delta) { page += delta; Refresh(); }
+        /// <summary>Test aid (StoreShotAid): turn the operator grid like the pager does.</summary>
+        public void TestTurnPage(int delta) => TurnPage(delta);
 
         private void SkillLine(RectTransform card, string kind, string skill, float y)
         {

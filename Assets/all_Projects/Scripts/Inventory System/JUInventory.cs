@@ -94,6 +94,7 @@ namespace JUTPS.InventorySystem
             //HoldableItensRightHand = HoldableItensRightHand ?? GetAllItemsOnCharacterHand(gameObject, true);
             JUCharacter = GetComponent<JUTPS.CharacterBrain.JUCharacterBrain>();
 
+            GiveDualPistolsTheirPartner();
             SetupItems();
             CorrectSwitchIDs(HoldableItensLeftHand);
             CorrectSwitchIDs(HoldableItensRightHand);
@@ -296,6 +297,95 @@ namespace JUTPS.InventorySystem
         }
 
 
+        /// <summary>
+        /// Railbound: a weapon that forces dual wielding (P226 Dual) comes with a second item for the other hand. The loot on the ground is
+        /// only the first one, so picking it up unlocked one hand: the other hand's pistol stayed locked, the inventory took it out of the
+        /// hand every frame, and the free hand grabbed the first pistol instead. Unlocks the partner too (one of it, with its ammunition).
+        /// </summary>
+        public static void UnlockDualPartner(JUHoldableItem item)
+        {
+            if (item == null || !item.ForceDualWielding || item.DualItemToWielding == null) return;
+            var partner = item.DualItemToWielding;
+            partner.Unlocked = true;
+            if (partner.ItemQuantity <= 0) partner.ItemQuantity = 1;
+        }
+
+        /// <summary>
+        /// Railbound: a dual pistol (ForceDualWielding) in the right hand needs its second pistol in the left hand. The players' character
+        /// has the pair, placed by hand. The map's bots got only one "P226 Dual", and it was a copy of the players' LEFT pistol (left-hand
+        /// placement, left hold point) put under the RIGHT hand bone: it sat in the hand the wrong way, the right hand reached for the left
+        /// pistol's hold point, and the left hand was empty. A right-hand dual pistol with no partner is now set up like the players' pair:
+        /// itself with the right pistol's placement and hold point, and a partner in the left hand (one already there with the same name,
+        /// or a copy) with the left pistol's. Runs before the items are set up, the same on every machine.
+        /// </summary>
+        private void GiveDualPistolsTheirPartner()
+        {
+            if (IsALoot) return;
+            var anim = GetComponent<Animator>();
+            if (anim == null || !anim.isHuman) return;
+            Transform rightHand = anim.GetBoneTransform(HumanBodyBones.RightHand), leftHand = anim.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (rightHand == null || leftHand == null) return;
+            var lefts = leftHand.GetComponentsInChildren<JUHoldableItem>(true);
+            foreach (var right in rightHand.GetComponentsInChildren<JUHoldableItem>(true))
+            {
+                if (right == null || !right.ForceDualWielding || right.DualItemToWielding != null) continue;
+                bool known = TryGetDualPlacement(right.ItemName, out HandPlacement rightPlace, out HandPlacement leftPlace);
+                if (!known)
+                {
+                    // no pair placed by hand for this item: the rig's hand bones mirror each other across their local X (the players'
+                    // P226 Dual pair matches that within ~11 degrees), so the left pistol goes at the right one's mirror image
+                    Vector3 p = right.transform.localPosition; Quaternion q = right.transform.localRotation;
+                    rightPlace = new HandPlacement(p, q, right.transform.localScale, right.ItemWieldPositionID == LeftPistolHoldPoint ? 0 : right.ItemWieldPositionID);
+                    leftPlace = new HandPlacement(new Vector3(-p.x, p.y, p.z), new Quaternion(q.x, -q.y, -q.z, q.w), right.transform.localScale, LeftPistolHoldPoint);
+                }
+                rightPlace.ApplyTo(right);
+
+                JUHoldableItem partner = null;
+                foreach (var l in lefts) if (l != null && l.ItemName == right.ItemName) { partner = l; break; }
+                if (partner == null)
+                {
+                    var copy = Instantiate(right.gameObject, leftHand);
+                    copy.name = right.gameObject.name + " (left hand)";
+                    partner = copy.GetComponent<JUHoldableItem>();
+                    if (partner == null) { Destroy(copy); continue; }
+                    partner.IsLeftHandItem = true;
+                    partner.ForceDualWielding = false;
+                    partner.DualItemToWielding = null;
+                    partner.OppositeHandPosition = null;
+                }
+                leftPlace.ApplyTo(partner);
+                right.DualItemToWielding = partner;
+            }
+        }
+
+        private const int LeftPistolHoldPoint = 3;   // the hold point the players' left pistol uses
+
+        private struct HandPlacement
+        {
+            public Vector3 Position; public Quaternion Rotation; public Vector3 Scale; public int HoldPoint;
+            public HandPlacement(Vector3 position, Quaternion rotation, Vector3 scale, int holdPoint) { Position = position; Rotation = rotation; Scale = scale; HoldPoint = holdPoint; }
+            public void ApplyTo(JUHoldableItem item)
+            {
+                item.transform.localPosition = Position;
+                item.transform.localRotation = Rotation;
+                item.transform.localScale = Scale;
+                item.ItemWieldPositionID = HoldPoint;
+            }
+        }
+
+        // the pair as placed by hand in the players' character (Assets/SandBox/Networking/Prefabs/TPS Character.prefab); the bots share its rig
+        private static bool TryGetDualPlacement(string itemName, out HandPlacement right, out HandPlacement left)
+        {
+            if (itemName == "P226 Dual")
+            {
+                right = new HandPlacement(new Vector3(-0.0946f, 0.4081f, 0.0958f), new Quaternion(-0.40298167f, 0.47604263f, 0.57145154f, 0.533322f), Vector3.one * 2.3762002f, 0);
+                left = new HandPlacement(new Vector3(0.119140744f, 0.38682023f, 0.08154055f), new Quaternion(0.48347646f, 0.4704752f, 0.5387907f, -0.5045872f), Vector3.one * 2f, LeftPistolHoldPoint);
+                return true;
+            }
+            right = left = default;
+            return false;
+        }
+
         public static void PickUpNearbyItem(JUInventory InventoryToAddItem)
         {
             if (InventoryToAddItem.ItemToPickUp != null)
@@ -319,6 +409,7 @@ namespace JUTPS.InventorySystem
 
                             //Transfer item data
                             InventoryToAddItem.AddPickedItemData(ItemInInventoryToUnlock, PickedItemToUnlock);
+                            UnlockDualPartner(ItemInInventoryToUnlock);
                             //ItemInInventoryToUnlock.AddItem();
                             InventoryToAddItem.RefreshInBodyItemVisibility();
 

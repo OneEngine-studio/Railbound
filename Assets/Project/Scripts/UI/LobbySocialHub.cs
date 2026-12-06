@@ -40,7 +40,9 @@ namespace Railbound.UI
         public Action openParty;
         private SocialService svc;
 
-        public static LobbySocialHub Create(Transform hudRoot, TMP_FontAsset font, Action openLeaderboards, Action openBattlePass, Func<bool> lobbyIdle)
+        private Action openAchievements;
+
+        public static LobbySocialHub Create(Transform hudRoot, TMP_FontAsset font, Action openLeaderboards, Action openBattlePass, Func<bool> lobbyIdle, Action openAchievements = null)
         {
             var go = new GameObject("[Lobby] Social", typeof(RectTransform));
             var canvas = go.AddComponent<Canvas>();
@@ -53,7 +55,7 @@ namespace Railbound.UI
             var hub = go.AddComponent<LobbySocialHub>();
             hub.rootGroup = go.AddComponent<CanvasGroup>();
             hub.font = font != null ? font : TMP_Settings.defaultFontAsset;
-            hub.openLeaderboards = openLeaderboards; hub.openBattlePass = openBattlePass; hub.lobbyIdle = lobbyIdle;
+            hub.openLeaderboards = openLeaderboards; hub.openBattlePass = openBattlePass; hub.lobbyIdle = lobbyIdle; hub.openAchievements = openAchievements;
             hub.root = (RectTransform)go.transform;
             hub.Build(hudRoot);
             return hub;
@@ -83,6 +85,7 @@ namespace Railbound.UI
 
         private void OnDestroy()
         {
+            if (AuthenticationService.Instance != null) AuthenticationService.Instance.AccountInfoChanged -= ShowAccount;
             if (svc == null) return;
             svc.InboxChanged -= OnInboxChanged;
             svc.LiveNotification -= OnLive;
@@ -133,12 +136,35 @@ namespace Railbound.UI
             stripGroup = strip.gameObject.AddComponent<CanvasGroup>();
             var inbox = StripButton(strip, "INBOX", "UI/Lobby/Icon_Mail", new Vector2(-70f, -14f), 140f, () => ToggleInbox());
             var lb = StripButton(strip, "LEADERBOARDS", "UI/Lobby/Icon_TabLeaderboard", new Vector2(-236f, -14f), 182f, () => { UISfx.Play(UISfx.Kind.Open); openLeaderboards?.Invoke(); });
+            if (openAchievements != null)
+            {
+                StripButton(strip, "ACHIEVEMENTS", "UI/Icons/Icon_Emblem", new Vector2(-434f, -14f), 194f, () => { UISfx.Play(UISfx.Kind.Open); openAchievements?.Invoke(); });
+                // the account behind the session: a OneEngine account (its name) or a guest of this PC
+                accountChip = StripButton(strip, "GUEST", "UI/Lobby/Icon_Friends", new Vector2(-660f, -14f), 238f, () => { UISfx.Play(UISfx.Kind.Open); openAchievements?.Invoke(); });
+                accountLabel = accountChip.GetComponentInChildren<TextMeshProUGUI>();
+                if (AuthenticationService.Instance != null) { AuthenticationService.Instance.AccountInfoChanged -= ShowAccount; AuthenticationService.Instance.AccountInfoChanged += ShowAccount; }
+                ShowAccount();
+            }
             badgeBg = Img("Badge", inbox, Bad);
             badge = badgeBg.rectTransform;
             Place(badge, new Vector2(56f, 9f), new Vector2(24f, 18f));
             badgeText = Txt("Count", badge, "0", 12, Color.white, TextAlignmentOptions.Center);
             badgeText.fontStyle = FontStyles.Bold; Stretch(badgeText.rectTransform);
             badge.gameObject.SetActive(false);
+        }
+
+        private RectTransform accountChip;
+        private TextMeshProUGUI accountLabel;
+
+        private void ShowAccount()
+        {
+            if (accountLabel == null) return;
+            var auth = AuthenticationService.Instance;
+            bool store = auth != null && auth.IsStoreAccount;
+            string name = store ? (auth.DisplayName ?? "").ToUpperInvariant() : "";
+            if (name.Length > 14) name = name.Substring(0, 13) + "...";
+            accountLabel.text = store ? "ONEENGINE  " + name : "GUEST";
+            accountLabel.color = store ? new Color(1f, 0.71f, 0.28f, 1f) : new Color(1f, 1f, 1f, 0.9f);
         }
 
         private RectTransform StripButton(RectTransform parent, string label, string icon, Vector2 pos, float w, Action click)
@@ -193,6 +219,7 @@ namespace Railbound.UI
             if (src == null) return;
             float x = deploy != null ? deploy.anchoredPosition.x + deploy.sizeDelta.x : src.anchoredPosition.x + 580f;
             x = AddChip(src, "L", "LEADERBOARDS", x, () => { UISfx.Play(UISfx.Kind.Open); openLeaderboards?.Invoke(); });
+            if (openAchievements != null) x = AddChip(src, "J", "ACHIEVEMENTS", x, () => { UISfx.Play(UISfx.Kind.Open); openAchievements?.Invoke(); });
             x = AddChip(src, "N", "INBOX", x, () => ToggleInbox());
             AddChip(src, "ENTER", "CHAT", x, () => FocusChat());
         }
@@ -707,7 +734,7 @@ namespace Railbound.UI
         private static int Category(int code)
         {
             if (code == SocialService.NoteGift || code == SocialService.NoteLeaderboardReward || code == SocialService.NoteTierReached) return 1;
-            if (code == SocialService.NoteMatchResult || code == SocialService.NoteLevelUp || code == SocialService.NoteWeaponLevelUp) return 2;
+            if (code == SocialService.NoteMatchResult || code == SocialService.NoteLevelUp || code == SocialService.NoteWeaponLevelUp || code == SocialService.NoteAchievement) return 2;
             return 3;
         }
 
@@ -1019,6 +1046,7 @@ namespace Railbound.UI
             {
                 case SocialService.NoteGift: case SocialService.NoteLeaderboardReward: return Gold;
                 case SocialService.NoteLevelUp: case SocialService.NoteTierReached: case SocialService.NoteWeaponLevelUp: return Good;
+                case SocialService.NoteAchievement: return Gold;
                 case SocialService.NoteAnnouncement: return Cyan;
                 case SocialService.NoteChatMuted: return Bad;
                 case SocialService.NoteChatMention: return Gold;
@@ -1035,6 +1063,7 @@ namespace Railbound.UI
                 case SocialService.NoteLevelUp: return "UI/Lobby/Icon_TabRanked";
                 case SocialService.NoteWeaponLevelUp: return "UI/Lobby/Icon_TabLoadout";
                 case SocialService.NoteTierReached: return "UI/Icons/Icon_Emblem";
+                case SocialService.NoteAchievement: return "UI/Icons/Icon_Emblem";
                 case SocialService.NoteLeaderboardReward: return "UI/Lobby/Icon_TabLeaderboard";
                 case SocialService.NoteGift: return "UI/Lobby/Icon_EventGift";
                 case SocialService.NoteAnnouncement: return "UI/Lobby/Icon_Globe";
@@ -1054,6 +1083,7 @@ namespace Railbound.UI
                 case SocialService.NoteLevelUp: return "LEVEL UP";
                 case SocialService.NoteWeaponLevelUp: return "WEAPON MASTERY";
                 case SocialService.NoteTierReached: return "BATTLE PASS";
+                case SocialService.NoteAchievement: return "ACHIEVEMENT UNLOCKED";
                 case SocialService.NoteLeaderboardReward: return "LEADERBOARD REWARD";
                 case SocialService.NoteGift: return "GIFT";
                 case SocialService.NoteAnnouncement: return "ANNOUNCEMENT";
@@ -1097,6 +1127,7 @@ namespace Railbound.UI
                     return (msg.Length > 0 ? msg + "   |   " : "") + (i.claimed ? "claimed" : i.expired ? "expired" : left.Length > 0 ? "expires in " + left : "");
                 }
                 case SocialService.NoteAnnouncement: return i.Str("message");
+                case SocialService.NoteAchievement: return i.Str("name") + (i.Int("coins") > 0 ? "   |   +" + i.Int("coins").ToString("N0") + " coins" : "");
                 case SocialService.NoteChatMuted:
                 {
                     long until = i.content["until"] != null ? (long)i.content["until"] : 0;

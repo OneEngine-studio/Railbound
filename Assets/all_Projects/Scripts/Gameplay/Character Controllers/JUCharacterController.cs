@@ -663,6 +663,35 @@ namespace JUTPS
                 + " reactivated=" + DebugWeaponReactivated + (HoldableItemInUseRightHand != null ? " qty=" + HoldableItemInUseRightHand.ItemQuantity + " unlocked=" + HoldableItemInUseRightHand.Unlocked : "") + " switching=" + IsWeaponSwitching + " reload=" + IsReloading + " lookW=" + LookWeightIK.ToString("F2") + " ik=" + InverseKinematics;
         }
 
+        /// <summary>
+        /// A copy's left hand follows its right hand: a dual pistol puts its partner in the left hand, anything else leaves the left hand
+        /// empty. The copy can get its item through the inventory alone (before it became a puppet), which never equips the partner, and
+        /// the partner was left in the hand when the copy switched away from the pistols.
+        /// </summary>
+        private void KeepPuppetDualHands()
+        {
+            var right = Inventory.HoldableItemInUseInRightHand;
+            var left = Inventory.HoldableItemInUseInLeftHand;
+            JUTPS.ItemSystem.JUHoldableItem want = right != null && right.ForceDualWielding ? right.DualItemToWielding : null;
+            if (want != null && left != want)
+            {
+                JUTPS.InventorySystem.JUInventory.UnlockDualPartner(right);
+                Inventory.SwitchToItem(want.ItemSwitchID, false);
+            }
+            else if (want == null && left != null && IsSomeDualPartner(left))
+            {
+                Inventory.SwitchToItem(-1, false);
+                left.gameObject.SetActive(false);
+            }
+        }
+
+        private bool IsSomeDualPartner(JUTPS.ItemSystem.JUHoldableItem item)
+        {
+            if (Inventory.HoldableItensRightHand == null) return false;
+            foreach (var r in Inventory.HoldableItensRightHand) if (r != null && r.ForceDualWielding && r.DualItemToWielding == item) return true;
+            return false;
+        }
+
         public void PuppetUpdate(bool firing, bool reloading, Vector3 look)
         {
             if (!IsRemotePuppet) return;
@@ -673,6 +702,7 @@ namespace JUTPS
 
             if (Inventory != null)
             {
+                KeepPuppetDualHands();
                 CurrentItemIDRightHand = Inventory.CurrentRightHandItemID;
                 CurrentItemIDLeftHand = Inventory.CurrentLeftHandItemID;
                 HoldableItemInUseRightHand = Inventory.HoldableItemInUseInRightHand;
@@ -691,7 +721,12 @@ namespace JUTPS
                 if (HoldableItemInUseRightHand.ItemQuantity <= 0) HoldableItemInUseRightHand.ItemQuantity = 1;
                 HoldableItemInUseRightHand.gameObject.SetActive(true);
             }
-            if (HoldableItemInUseLeftHand != null && !HoldableItemInUseLeftHand.gameObject.activeSelf) HoldableItemInUseLeftHand.gameObject.SetActive(true);
+            if (HoldableItemInUseLeftHand != null && !HoldableItemInUseLeftHand.gameObject.activeSelf)
+            {
+                HoldableItemInUseLeftHand.Unlocked = true;   // a locked item is taken out of the hand by the inventory at once
+                if (HoldableItemInUseLeftHand.ItemQuantity <= 0) HoldableItemInUseLeftHand.ItemQuantity = 1;
+                HoldableItemInUseLeftHand.gameObject.SetActive(true);
+            }
 
             RefreshItemAimRotationPivot();
             WieldingIKWeightController();

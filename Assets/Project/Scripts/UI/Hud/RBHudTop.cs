@@ -248,7 +248,7 @@ namespace Railbound.UI.Hud
                 return;
             }
             var player = Railbound.Gameplay.LocalPlayer.Transform;
-            float outside = player != null ? DistanceOutside(zm, player.position) : 0f;
+            float outside = player != null && !Railbound.Drop.DropRider.IsDropping(player.gameObject) ? DistanceOutside(zm, player.position) : 0f;
             float t = Mathf.Max(0f, zm.TimeRemaining);
             zoneTime.text = RBTheme.Tabular($"{(int)(t / 60f):00}:{(int)(t % 60f):00}");
             zoneLabel.text = zm.IsShrinking ? "CLOSING" : "NEXT ZONE";

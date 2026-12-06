@@ -15,6 +15,8 @@ namespace Project.Character
     {
         private readonly NetworkVariable<FixedString32Bytes> skinId = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>The skin id this player wears (as synced), for logs and test aids.</summary>
+        public string SkinId => skinId.Value.ToString();
         // the operator's look on that model (tints, cap, headset), see OperatorLookApplier; empty = the model as authored
         private readonly NetworkVariable<FixedString64Bytes> lookCode = new NetworkVariable<FixedString64Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);

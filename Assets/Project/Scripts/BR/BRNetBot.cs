@@ -45,10 +45,21 @@ namespace Railbound.BR
         private readonly NetworkVariable<FixedString32Bytes> skinId = new NetworkVariable<FixedString32Bytes>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private string appliedSkin;
+        /// <summary>The skin id this bot wears (as synced), for logs and test aids.</summary>
+        public string SkinId => skinId.Value.ToString();
 
         // item in the right hand (JUInventory switch id, -1 = bare hands)
         private readonly NetworkVariable<int> rightHandItem = new NetworkVariable<int>(
             -1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+
+        // where the bot is in the match's opening drop (Railbound.Drop.DropPhase); the server flies bots
+        private readonly NetworkVariable<byte> dropPhase = new NetworkVariable<byte>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        public byte DropPhaseValue
+        {
+            get => IsSpawned ? dropPhase.Value : (byte)0;
+            set { if (IsSpawned && IsServer && dropPhase.Value != value) dropPhase.Value = value; }
+        }
 
         private JUInventory inventory;
         private Rigidbody body;
@@ -293,7 +304,7 @@ namespace Railbound.BR
             if (Time.time < nextGroundCheck) return;
             nextGroundCheck = Time.time + 1f;
             var health = GetComponent<JUHealth>();
-            if (dormant || retired.Value || (health != null && health.IsDead) || (controller != null && controller.IsDriving)) { airborneSince = -1f; return; }
+            if (dormant || retired.Value || (health != null && health.IsDead) || (controller != null && controller.IsDriving) || Railbound.Drop.DropRider.IsDropping(gameObject)) { airborneSince = -1f; return; }
 
             Vector3 p = transform.position;
             bool hasGround = FindGround(p, out RaycastHit ground);

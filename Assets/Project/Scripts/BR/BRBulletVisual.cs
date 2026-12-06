@@ -51,7 +51,9 @@ namespace Railbound.BR
         private static string SurfaceAt(Vector3 point)
         {
             foreach (var c in Physics.OverlapSphere(point, 0.15f, ~0, QueryTriggerInteraction.Collide))
-                if (c.CompareTag("Skin") || c.CompareTag("Bones") || c.CompareTag("Player") || c.CompareTag("Enemy")) return c.tag;
+                // ("Bones" was checked here too, but that tag is not defined in the project: CompareTag logged an error on every remote
+                // bullet's impact, hundreds per match, and the development console opened over the game)
+                if (c.CompareTag("Skin") || c.CompareTag("Player") || c.CompareTag("Enemy")) return c.tag;
             return "Untagged";
         }
 

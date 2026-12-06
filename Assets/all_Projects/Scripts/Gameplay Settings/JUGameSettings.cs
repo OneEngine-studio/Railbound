@@ -176,9 +176,10 @@ namespace JUTPS.GameSettings
         /// </summary>
         public static void ApplySettings()
         {
-            RenderScale = RenderScale;
+            // Railbound: graphics belong to Railbound's settings menu (GraphicsManager, RenderQualityBoot). This kit's own defaults (quality
+            // level 1 = "Low", and a screen resolution from its render scale) were applied in every match and Unity saved the quality
+            // level, so every later launch also started on Low: lower LOD bias, no anisotropic filtering, the cheaper HDRP asset.
             AudioVolume = AudioVolume;
-            GraphicsQuality = GraphicsQuality;
             CameraInvertHorizontal = CameraInvertHorizontal;
             CameraInvertVertical = CameraInvertVertical;
             OnApplySettings?.Invoke();

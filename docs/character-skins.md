@@ -20,14 +20,20 @@ model's own. All skins share the MIL-R5 skeleton, so the existing `CharacterSkin
 | `striker` | Striker-14 jumpsuit | `jumpsuit-low-poly-game-ready-striker14` (FBX) |
 | `cammy` | Cammy | `cammy-game-ready-character` (FBX; hair and clothes materials made by `CharacterSkinImport`) |
 | `tactical` | Tactical | `game-ready-low-poly-character-tactical` (FBX) |
-| `swat` | S.W.A.T. operator | `game-ready-swat-character` (FBX, bones prefixed `swat:`) |
+| `ranger`, `ranger_urban` | Ranger (two texture sets) | Male Military Soldier (Mixamo FBX); `NewOperatorImport` |
+| `vector`, `vector_shadow`, `vector_arctic` | Vector-08 (three texture sets) | Sci-Fi Character 08 (Unreal mannequin skeleton, mapped by `CharacterSkinBaker`); one outfit, body decimated by `MeshDecimator` |
+
+The measured fitness of every model that was offered, and why three were refused, is in `docs/characters-and-store-plan.md` 1.4.
 
 Earlier glb models (federation, ghost, modern soldier, a glb S.W.A.T.) were removed: they had no skeleton.
+The FBX S.W.A.T. operator (`swat`) was dropped in December 2026 (`CharacterSkinSetup.RemoveSwatOperator`): its model, baked skin,
+catalog entry and Nakama price (`op_swat`) are gone. A player who still has it equipped gets the starting model.
 
 ## Adding a model
 
 The model must be **an FBX rigged to a Mixamo-style skeleton** (bones `mixamorig:Hips`, `mixamorig:LeftUpLeg`, ...; another prefix such as
-`swat:` is accepted). A static mesh with no skeleton cannot be animated: upload it to mixamo.com for auto-rigging first.
+`swat:` is accepted) **or the Unreal mannequin skeleton** (`pelvis`, `spine_01`, `thigh_l`, ...; mapped to the Mixamo names, twist bones
+fall back to their parent). A static mesh with no skeleton cannot be animated: upload it to mixamo.com for auto-rigging first.
 
 1. Put the FBX (and its textures) under `Assets/Project/character/<name>/`. Check that every material has its textures; materials that
    do not can be replaced in `CharacterSkinImport` (see how cammy and tactical are done).

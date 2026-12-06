@@ -123,7 +123,9 @@ namespace Railbound.Audio
             s.SetCustomCurve(AudioSourceCurveType.CustomRolloff, Rolloff);
             ps.LowPass.cutoffFrequency = Mathf.Clamp(cutoff, 800f, 22000f);
 
-            float delay = distance > 20f ? distance / SpeedOfSound : 0f;
+            // the speed of sound, past 60 m only: nearer, the network already adds its own delay and the two together made shots
+            // sound out of step with the muzzle flash; far away the late report is what sells the distance
+            float delay = Mathf.Max(0f, distance - 60f) / SpeedOfSound;
             ps.FreeAtTime = Time.time + delay + clip.length / Mathf.Max(0.1f, pitch) + 0.25f;
 
             if (delay > 0.02f)

@@ -70,6 +70,13 @@ namespace Railbound.BR
         private readonly NetworkVariable<int> netTotal = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<float> netWarmup = new NetworkVariable<float>(0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly NetworkVariable<FixedString64Bytes> netWinner = new NetworkVariable<FixedString64Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        // the opening drop's plane route (Railbound.Drop), set by the authority when the battle starts; invalid = no drop this match
+        private readonly NetworkVariable<Railbound.Drop.DropRouteData> netDropRoute = new NetworkVariable<Railbound.Drop.DropRouteData>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private Railbound.Drop.DropRouteData localDropRoute;
+        // the match weather (Railbound.Weather): a seed and a start time, chosen by the server when the battle begins
+        private readonly NetworkVariable<Railbound.Weather.WeatherPlanData> netWeather = new NetworkVariable<Railbound.Weather.WeatherPlanData>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private Railbound.Weather.WeatherPlanData localWeather;
+        private static uint weatherPlans;
 
         private BRMatchState localState = BRMatchState.WaitingForPlayers;
         private int localAlive, localTotal;
@@ -93,7 +100,12 @@ namespace Railbound.BR
         public float WarmupRemaining => NetworkActive && IsSpawned ? netWarmup.Value : localWarmup;
         public string WinnerName => (!Headless && !string.IsNullOrEmpty(localWinner)) ? localWinner : (NetworkActive && IsSpawned ? netWinner.Value.ToString() : localWinner);
         public bool IsMatchLive => State == BRMatchState.ActiveBattle || State == BRMatchState.FinalShowdown;
-        public bool ZoneMayRun => State >= BRMatchState.ActiveBattle;
+        // the storm's first phase waits for the drop: until the plane has left the map and everyone had time to land
+        public bool ZoneMayRun => State >= BRMatchState.ActiveBattle && Railbound.Drop.DropDirector.ZoneMayStart;
+        /// <summary>This match's drop route (the plane every character starts in); invalid when there is none.</summary>
+        public Railbound.Drop.DropRouteData DropRoute => NetworkActive && IsSpawned && !lostServer ? netDropRoute.Value : localDropRoute;
+        /// <summary>This match's weather plan (invalid until the battle begins: the warm-up and the lobby stay clear).</summary>
+        public Railbound.Weather.WeatherPlanData WeatherPlan => NetworkActive && IsSpawned && !lostServer ? netWeather.Value : localWeather;
         public float MatchSeconds { get; private set; }
 
         // ---------------------------------------------------------------- events (fire on every peer that has a screen)
@@ -139,6 +151,7 @@ namespace Railbound.BR
             int seed = BRMatchSetup.Instance != null && BRMatchSetup.Instance.ActiveSeed != 0 ? BRMatchSetup.Instance.ActiveSeed : 20260104;
             rng = new System.Random(seed);
             if (!Headless && GetComponent<BRMatchHUD>() == null) gameObject.AddComponent<BRMatchHUD>();
+            Railbound.Drop.DropDirector.EnsureExists(this);
         }
 
         public override void OnDestroy()
@@ -319,7 +332,29 @@ namespace Railbound.BR
         {
             HoldBots(false);
             MatchSeconds = 0f;
+            StartDrop();
+            StartWeather();
             SetState(BRMatchState.ActiveBattle);
+        }
+
+        // every character starts the battle in the plane (Railbound.Drop). A route that cannot be built (no terrain, "-nodrop")
+        // leaves it invalid and the battle starts on the ground, as it did before the drop.
+        private void StartDrop()
+        {
+            Railbound.Drop.DropRouteData route = default;
+            try { route = Railbound.Drop.DropDirector.BuildRoute(); }
+            catch (Exception e) { Debug.LogException(e); route = default; }
+            localDropRoute = route;
+            if (NetworkActive && IsSpawned && IsServer) netDropRoute.Value = route;
+        }
+
+        // the weather timeline starts with the battle (clear for the drop); see Railbound.Weather.WeatherTimeline
+        private void StartWeather()
+        {
+            var plan = Railbound.Weather.MatchWeather.NewPlan(++weatherPlans);
+            localWeather = plan;
+            if (NetworkActive && IsSpawned && IsServer) netWeather.Value = plan;
+            Debug.Log("[Weather] new " + plan);
         }
 
         private void EndMatch()

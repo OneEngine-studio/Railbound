@@ -164,7 +164,8 @@ namespace Railbound.BR
                 {
                     go.transform.position = layout[i];
                     var rb = go.GetComponent<Rigidbody>();
-                    if (rb != null && !rb.isKinematic) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+                    // the server's position was taken when the item was put down (0.4 m up): wake it so it falls onto the ground here
+                    if (rb != null && !rb.isKinematic) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.WakeUp(); }
                     moved++;
                 }
             }

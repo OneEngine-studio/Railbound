@@ -42,6 +42,8 @@ namespace Railbound.BR
         public float ClearanceRadius = 0.9f;
         [Tooltip("Max horizontal gap between the terrain hit and the NavMesh.")]
         public float NavMeshSnapDistance = 2.5f;
+        [Tooltip("A spot is refused when the NavMesh there is this far above the terrain (it is on a rock or a roof, not the ground).")]
+        public float MaxNavAboveGround = 0.8f;
         public int MaxAttemptsPerPoint = 60;
 
         [Header("Spawns")]
@@ -94,6 +96,8 @@ namespace Railbound.BR
         public int AmmoPlaced;
         public int MedkitsPlaced;
         public int ArmorPlaced;
+        public int ThrowablesPlaced;
+        public int WeaponsPutAway;
 
         private readonly List<Vector3> usedSpawnPoints = new List<Vector3>();
         private readonly List<Vector3> usedLootPoints = new List<Vector3>();
@@ -162,7 +166,7 @@ namespace Railbound.BR
             BRLootSync.EndLayout();
 
             Debug.Log($"[BRMatchSetup] seed={ActiveSeed} bots={BotsPlaced} playerSpawns={PlayerSpawnsReady} " +
-                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} " +
+                      $"weapons={WeaponsPlaced} ammo={AmmoPlaced} medkits={MedkitsPlaced} armor={ArmorPlaced} grenades+melee={ThrowablesPlaced} putAway={WeaponsPutAway} " +
                       $"lootPoints={LootPointsUsed}/{LootPointsAvailable}");
         }
 
@@ -348,6 +352,11 @@ namespace Railbound.BR
                 placed++;
             }
 
+            // The map's own guns past the quota stayed where the demo scene had them: frozen in the air over this terrain and outside the
+            // synced loot layout. They are put away on every peer (still the models for clones and for the guns dead players drop).
+            for (int i = placed; i < originals.Count; i++)
+                if (originals[i] != null && originals[i].gameObject.activeSelf) { originals[i].gameObject.SetActive(false); WeaponsPutAway++; }
+
             int guard = 0;
             while (placed < ScatteredWeapons && guard++ < ScatteredWeapons * 4)
             {
@@ -363,6 +372,44 @@ namespace Railbound.BR
             AmmoPlaced = ScatterPrefab(AmmoBoxPrefab, AmmoBoxes);
             MedkitsPlaced = ScatterPrefab(MedkitPrefab, Medkits);
             ArmorPlaced = ScatterArmor(ArmorPlates);   // after the rest, so the other loot keeps its ids
+            ThrowablesPlaced = ScatterThrowables();
+        }
+
+        /// <summary>
+        /// The grenades and melee weapons (bat, katana) the map has lying around. They were put down by hand near the map's origin,
+        /// frozen (kinematic) at a height that matched the demo ground, not this terrain, so players saw them hanging in the sky. Like the
+        /// guns, each goes to a free spot on the ground (the same spot on every peer: same seed, same order), lying still.
+        /// </summary>
+        private int ScatterThrowables()
+        {
+            var found = FindObjectsByType<JUTPS.ItemSystem.JUHoldableItem>(FindObjectsSortMode.None);
+            var list = new List<JUTPS.ItemSystem.JUHoldableItem>();
+            foreach (var t in found) if (t != null && !(t is Weapon) && t.GetComponentInParent<JUInventory>() == null) list.Add(t);
+            list.Sort((a, b) => CompareForLayout(a, b));
+            int placed = 0;
+            foreach (var t in list)
+            {
+                if (!TryGetLootSpot(MinLootSpacing * 0.6f, out Vector3 p)) break;
+                usedLootPoints.Add(p);
+                Transform item = t.transform;
+                item.SetParent(lootRoot, true);
+                // dropped from a little above, with physics on, so a bat or a katana falls over and lies flat like the guns do
+                var rb = item.GetComponent<Rigidbody>();
+                item.SetPositionAndRotation(p + Vector3.up * (rb != null ? 0.4f : 0.06f), Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
+                if (rb != null)
+                {
+                    rb.isKinematic = false;
+                    rb.useGravity = true;
+                    rb.position = item.position;
+                    rb.velocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
+                item.gameObject.SetActive(true);
+                BRLootSync.Register(item.gameObject);
+                placed++;
+            }
+            Physics.SyncTransforms();
+            return placed;
         }
 
         private int ScatterArmor(int count)
@@ -460,13 +507,8 @@ namespace Railbound.BR
             // Some weapons start parented to the train or a building; detach them so they stay on the ground.
             item.SetParent(lootRoot, true);
             item.SetPositionAndRotation(groundPoint + Vector3.up * 0.4f, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f));
-            var rb = item.GetComponent<Rigidbody>();
-            if (rb != null && !rb.isKinematic)
-            {
-                rb.velocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
-            }
             item.gameObject.SetActive(true);
+            SettleOnGround(item.GetComponent<Rigidbody>());
             Physics.SyncTransforms();
             BRLootSync.Register(item.gameObject);
         }
@@ -478,12 +520,21 @@ namespace Railbound.BR
             clone.name = template.name + " (random loot)";
             clone.SetActive(true);
             BRLootSync.Register(clone);
-            var rb = clone.GetComponent<Rigidbody>();
-            if (rb != null && !rb.isKinematic)
-            {
-                rb.velocity = Vector3.zero;
-                rb.angularVelocity = Vector3.zero;
-            }
+            SettleOnGround(clone.GetComponent<Rigidbody>());
+        }
+
+        /// <summary>
+        /// A gun is put down 0.4 m over its spot and falls the rest of the way. Some gun models are frozen (kinematic: the P226 Dual),
+        /// so they stayed up there; every loose gun gets gravity, no speed, and is woken so it drops even after being moved.
+        /// </summary>
+        public static void SettleOnGround(Rigidbody rb)
+        {
+            if (rb == null) return;
+            rb.isKinematic = false;
+            rb.useGravity = true;
+            rb.velocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+            rb.WakeUp();
         }
 
         // ------------------------------------------------------------------ terrain sampling
@@ -537,6 +588,7 @@ namespace Railbound.BR
             if (c.GetComponentInParent<AmmoBoxPickup>() != null) return true;
             if (c.GetComponentInParent<MedkitPickup>() != null) return true;
             if (c.GetComponentInParent<ArmorPlatePickup>() != null) return true;
+            if (c.GetComponentInParent<JUTPS.ItemSystem.JUHoldableItem>() != null) return true;   // grenades, melee weapons
             return false;
         }
 
@@ -598,7 +650,12 @@ namespace Railbound.BR
                 return Reject("blocked:" + overlaps[i].name);
             }
 
-            point = nav.position;
+            // The spot sits on the terrain under the NavMesh point, not on the NavMesh itself: the NavMesh floats a little above the
+            // ground and SamplePosition may snap onto a rock or roof a few metres up, which left guns hanging in the air.
+            var terrain = hit.collider.GetComponent<Terrain>();
+            float ground = terrain != null ? terrain.SampleHeight(nav.position) + terrain.transform.position.y : hit.point.y;
+            if (nav.position.y - ground > MaxNavAboveGround) return Reject("navAboveGround");
+            point = new Vector3(nav.position.x, ground, nav.position.z);
             return true;
         }
     }
