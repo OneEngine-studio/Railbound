@@ -298,7 +298,7 @@ namespace JUTPS.CameraSystems
 
             // the lag is measured on the smooth body and laid on the body as drawn: the character keeps still on screen
             Vector3 pivot = body.position + (followPos - smoothBody);
-            transform.position = pivot;
+            if (transform.position != pivot) { OnCameraMove(); transform.position = pivot; }
         }
 
         public override void RecoilReaction(float Force)
