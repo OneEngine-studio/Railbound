@@ -1,0 +1,534 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23ed89416d7fe154bb80055522c3f252, type: 3}
+  m_Name: MAP-2
+  m_EditorClassIdentifier: 
+  sceneName: MAP-2
+  sites:
+  - name: Rust Hollow
+    center: {x: -262, y: -6.4071274, z: -327}
+    radius: 42
+  - name: Old Pillars
+    center: {x: -230, y: -11.701984, z: -167}
+    radius: 20
+  - name: Hut Camp
+    center: {x: 10, y: -7.2587433, z: -199}
+    radius: 22
+  - name: Stilt Hut Camp
+    center: {x: -198, y: -21.745367, z: 153}
+    radius: 22
+  - name: Checkpoint
+    center: {x: 378, y: -12.312763, z: 201}
+    radius: 20
+  - name: Cover 1
+    center: {x: 170, y: 9.447548, z: -311}
+    radius: 6
+  - name: Cover 2
+    center: {x: -310, y: -10.91131, z: -55}
+    radius: 6
+  - name: Cover 3
+    center: {x: 186, y: -1.5455055, z: -39}
+    radius: 6
+  - name: Cover 4
+    center: {x: -150, y: -10.9492, z: -151}
+    radius: 6
+  - name: Cover 5
+    center: {x: -342, y: -17.177122, z: 25}
+    radius: 6
+  - name: Cover 6
+    center: {x: 90, y: -12.988586, z: 105}
+    radius: 6
+  - name: Cover 7
+    center: {x: -150, y: -4.2517242, z: -295}
+    radius: 6
+  - name: Cover 8
+    center: {x: 266, y: -2.5213432, z: 57}
+    radius: 6
+  - name: Cover 9
+    center: {x: 346, y: -7.0718155, z: 57}
+    radius: 6
+  - name: Cover 10
+    center: {x: 330, y: 15.806141, z: -151}
+    radius: 6
+  - name: Cover 11
+    center: {x: 170, y: 8.338493, z: -231}
+    radius: 6
+  - name: Cover 12
+    center: {x: 122, y: -8.656679, z: 41}
+    radius: 6
+  - name: Cover 13
+    center: {x: -6, y: -12.979208, z: 73}
+    radius: 6
+  - name: Cover 14
+    center: {x: -262, y: -18.717258, z: 57}
+    radius: 6
+  - name: Cover 15
+    center: {x: 42, y: -8.514484, z: 9}
+    radius: 6
+  - name: Cover 16
+    center: {x: 42, y: -18.169176, z: 185}
+    radius: 6
+  - name: Cover 17
+    center: {x: -150, y: -12.777245, z: -87}
+    radius: 6
+  - name: Cover 18
+    center: {x: 250, y: 16.9693, z: -295}
+    radius: 6
+  items:
+  - prefab: {fileID: 6465242900221372300, guid: e9ef981a9551af54a87f2241a6a21b45,
+      type: 3}
+    position: {x: -262, y: -6.6795254, z: -327}
+    yaw: 224.99998
+    site: Rust Hollow
+  - prefab: {fileID: 7027664203317977124, guid: 93f824707b7e12d418543e091e69e539,
+      type: 3}
+    position: {x: -249.97919, y: -6.3621235, z: -353.16296}
+    yaw: 320
+    site: Rust Hollow
+  - prefab: {fileID: 6168815060112570996, guid: 1dcd20421538a5046981f3c6989884d6,
+      type: 3}
+    position: {x: -288.87006, y: -6.7057285, z: -317.1005}
+    yaw: 130
+    site: Rust Hollow
+  - prefab: {fileID: 2103627973484243209, guid: 96209c5a1e25afa4e90ab53b3e23c24b,
+      type: 3}
+    position: {x: -286.74875, y: -6.288786, z: -348.92032}
+    yaw: 44.999996
+    site: Rust Hollow
+  - prefab: {fileID: 4764129939415113933, guid: dbd35aaf550f96e45be674e2558c7496,
+      type: 3}
+    position: {x: -225.93755, y: -6.116796, z: -331.94974}
+    yaw: 265
+    site: Rust Hollow
+  - prefab: {fileID: 8943355508402217747, guid: 1cb46fa7a525da840a08302c3d37a1a7,
+      type: 3}
+    position: {x: -233.71573, y: -6.227857, z: -324.17157}
+    yaw: 224.99998
+    site: Rust Hollow
+  - prefab: {fileID: 2132011999748779249, guid: 73d1095e713796a46a4a4c956f748b44,
+      type: 3}
+    position: {x: -237.95837, y: -6.1568465, z: -319.92892}
+    yaw: 224.99998
+    site: Rust Hollow
+  - prefab: {fileID: 6791210156052894172, guid: f6e4ba051d5f05147b420aec15dfbd61,
+      type: 3}
+    position: {x: -254.92894, y: -6.116796, z: -302.95837}
+    yaw: 224.99998
+    site: Rust Hollow
+  - prefab: {fileID: 8943355508402217747, guid: 1cb46fa7a525da840a08302c3d37a1a7,
+      type: 3}
+    position: {x: -259.17157, y: -5.9044547, z: -298.71573}
+    yaw: 224.99998
+    site: Rust Hollow
+  - prefab: {fileID: 8210679179301042107, guid: 794a81a499566de46b29d6067d19517d,
+      type: 3}
+    position: {x: -254.92894, y: -6.336538, z: -311.44363}
+    yaw: 250
+    site: Rust Hollow
+  - prefab: {fileID: 2763306254181473283, guid: b34a75bdeea91cc45b9b06fdb7bd195f,
+      type: 3}
+    position: {x: -245.73654, y: -6.3211226, z: -319.22183}
+    yaw: 209.99998
+    site: Rust Hollow
+  - prefab: {fileID: 6167275981623953400, guid: a3660764c6d8893408ae09d960092917,
+      type: 3}
+    position: {x: -291.6985, y: -5.975744, z: -336.8995}
+    yaw: 315
+    site: Rust Hollow
+  - prefab: {fileID: 8302715451964605704, guid: 642e550d81a4c794899216475a3ff77f,
+      type: 3}
+    position: {x: -272.6066, y: -6.110452, z: -358.81982}
+    yaw: 295
+    site: Rust Hollow
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -259.8787, y: -6.516462, z: -312.15076}
+    yaw: 235
+    site: Rust Hollow
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -269.77817, y: -6.263292, z: -350.33453}
+    yaw: 260
+    site: Rust Hollow
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -274.0208, y: -6.605108, z: -310.73654}
+    yaw: 224.99998
+    site: Rust Hollow
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -245.02943, y: -6.33238, z: -338.31372}
+    yaw: 285
+    site: Rust Hollow
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -246.30223, y: -6.3322845, z: -338.73798}
+    yaw: 14.99999
+    site: Rust Hollow
+  - prefab: {fileID: 7092173995618701890, guid: 0078c84ad54886a4d9a3630d256033ae,
+      type: 3}
+    position: {x: -230, y: -11.732375, z: -167}
+    yaw: 315
+    site: Old Pillars
+  - prefab: {fileID: 7092173995618701890, guid: 0078c84ad54886a4d9a3630d256033ae,
+      type: 3}
+    position: {x: -227.87868, y: -11.781205, z: -154.97919}
+    yaw: 26.999992
+    site: Old Pillars
+  - prefab: {fileID: 7092173995618701890, guid: 0078c84ad54886a4d9a3630d256033ae,
+      type: 3}
+    position: {x: -242.02081, y: -11.745091, z: -167.7071}
+    yaw: 155
+    site: Old Pillars
+  - prefab: {fileID: 1997164349750146394, guid: c3d00ad9b561f7f4e84f14a16c969b6c,
+      type: 3}
+    position: {x: -222.22183, y: -11.659127, z: -174.77817}
+    yaw: 315
+    site: Old Pillars
+  - prefab: {fileID: 3283285726978075401, guid: 516e4b3bb3ffb1e49a2be35a743b437a,
+      type: 3}
+    position: {x: -217.27208, y: -11.414971, z: -162.75735}
+    yaw: 14.999995
+    site: Old Pillars
+  - prefab: {fileID: 4152216699587925398, guid: c626f57f7c050a340b6ad3aa3f5350bc,
+      type: 3}
+    position: {x: -234.94975, y: -11.779176, z: -179.02081}
+    yaw: 255
+    site: Old Pillars
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -236.36397, y: -11.830037, z: -156.3934}
+    yaw: 335
+    site: Old Pillars
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -227.87868, y: -11.707959, z: -173.36397}
+    yaw: 29.999994
+    site: Old Pillars
+  - prefab: {fileID: 4958055442134630684, guid: 036322ab4ac4f3b4db3c54dc5a38c228,
+      type: 3}
+    position: {x: -237.07108, y: -11.854451, z: -151.44365}
+    yaw: 325
+    site: Old Pillars
+  - prefab: {fileID: 2450806297235586994, guid: 555529c16ef5f594ea78afa0a70d446a,
+      type: 3}
+    position: {x: 10, y: -7.411989, z: -199}
+    yaw: 224.99998
+    site: Hut Camp
+  - prefab: {fileID: 4764129939415113933, guid: dbd35aaf550f96e45be674e2558c7496,
+      type: 3}
+    position: {x: 8.585783, y: -7.296636, z: -182.02943}
+    yaw: 245
+    site: Hut Camp
+  - prefab: {fileID: 8943355508402217747, guid: 1cb46fa7a525da840a08302c3d37a1a7,
+      type: 3}
+    position: {x: 22.727922, y: -7.1910834, z: -199}
+    yaw: 270
+    site: Hut Camp
+  - prefab: {fileID: 6791210156052894172, guid: f6e4ba051d5f05147b420aec15dfbd61,
+      type: 3}
+    position: {x: -2.7279224, y: -7.4146857, z: -199}
+    yaw: 89.999985
+    site: Hut Camp
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 3.6360383, y: -7.3824935, z: -196.87868}
+    yaw: 240
+    site: Hut Camp
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 2.363246, y: -7.3896956, z: -197.58578}
+    yaw: 330
+    site: Hut Camp
+  - prefab: {fileID: 4152216699587925398, guid: c626f57f7c050a340b6ad3aa3f5350bc,
+      type: 3}
+    position: {x: 7.878681, y: -7.1917586, z: -209.6066}
+    yaw: 335
+    site: Hut Camp
+  - prefab: {fileID: 357050227835251639, guid: f5ec4ee2420bf4e4d9e888759c338d23, type: 3}
+    position: {x: 17.071068, y: -7.2643294, z: -191.92892}
+    yaw: 224.99998
+    site: Hut Camp
+  - prefab: {fileID: 2103627973484243209, guid: 96209c5a1e25afa4e90ab53b3e23c24b,
+      type: 3}
+    position: {x: -198, y: -22.248852, z: 153}
+    yaw: 30.000002
+    site: Stilt Hut Camp
+  - prefab: {fileID: 2450806297235586994, guid: 555529c16ef5f594ea78afa0a70d446a,
+      type: 3}
+    position: {x: -212, y: -21.876675, z: 145}
+    yaw: 160
+    site: Stilt Hut Camp
+  - prefab: {fileID: 7027502475755728054, guid: db70dc80539766c4db92fca7092d3b9b,
+      type: 3}
+    position: {x: -188, y: -21.571842, z: 143}
+    yaw: 0
+    site: Stilt Hut Camp
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -190, y: -22.035738, z: 159}
+    yaw: 40.000004
+    site: Stilt Hut Camp
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -204, y: -22.366516, z: 163}
+    yaw: 0
+    site: Stilt Hut Camp
+  - prefab: {fileID: 2763306254181473283, guid: b34a75bdeea91cc45b9b06fdb7bd195f,
+      type: 3}
+    position: {x: -196, y: -21.620674, z: 139}
+    yaw: 15.000001
+    site: Stilt Hut Camp
+  - prefab: {fileID: 7784788652554658972, guid: 3ef6672a7decdfc458e804bc28b91c14,
+      type: 3}
+    position: {x: 371, y: -12.413587, z: 201}
+    yaw: 90
+    site: Checkpoint
+  - prefab: {fileID: 1047714999304458543, guid: be0d6300bfd86284daa52a74392b5514,
+      type: 3}
+    position: {x: 385, y: -12.308698, z: 201}
+    yaw: 90
+    site: Checkpoint
+  - prefab: {fileID: 6167275981623953400, guid: a3660764c6d8893408ae09d960092917,
+      type: 3}
+    position: {x: 376, y: -12.342763, z: 195}
+    yaw: 0
+    site: Checkpoint
+  - prefab: {fileID: 357050227835251639, guid: f5ec4ee2420bf4e4d9e888759c338d23, type: 3}
+    position: {x: 380.5, y: -12.342763, z: 195}
+    yaw: 0
+    site: Checkpoint
+  - prefab: {fileID: 4764129939415113933, guid: dbd35aaf550f96e45be674e2558c7496,
+      type: 3}
+    position: {x: 393, y: -12.489257, z: 192}
+    yaw: 0
+    site: Checkpoint
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 368, y: -12.201869, z: 194}
+    yaw: 9.999999
+    site: Checkpoint
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 368.6, y: -12.245101, z: 195.2}
+    yaw: 94.99999
+    site: Checkpoint
+  - prefab: {fileID: 8302715451964605704, guid: 642e550d81a4c794899216475a3ff77f,
+      type: 3}
+    position: {x: 170, y: 9.175269, z: -311}
+    yaw: 0
+    site: Cover 1
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 171.6, y: 9.414447, z: -309.8}
+    yaw: 20.000002
+    site: Cover 1
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 171.9, y: 9.502368, z: -312.3}
+    yaw: 80
+    site: Cover 1
+  - prefab: {fileID: 3283285726978075401, guid: 516e4b3bb3ffb1e49a2be35a743b437a,
+      type: 3}
+    position: {x: -310, y: -11.311694, z: -55}
+    yaw: 67
+    site: Cover 2
+  - prefab: {fileID: 4152216699587925398, guid: c626f57f7c050a340b6ad3aa3f5350bc,
+      type: 3}
+    position: {x: -306.35635, y: -11.57632, z: -56.929714}
+    yaw: 157
+    site: Cover 2
+  - prefab: {fileID: 2132011999748779249, guid: 73d1095e713796a46a4a4c956f748b44,
+      type: 3}
+    position: {x: 186, y: -1.6497319, z: -39}
+    yaw: 134
+    site: Cover 3
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 183.51933, y: -1.6764538, z: -38.689693}
+    yaw: 168.99998
+    site: Cover 3
+  - prefab: {fileID: 2763306254181473283, guid: b34a75bdeea91cc45b9b06fdb7bd195f,
+      type: 3}
+    position: {x: -150, y: -11.092839, z: -151}
+    yaw: 201
+    site: Cover 4
+  - prefab: {fileID: 6167275981623953400, guid: a3660764c6d8893408ae09d960092917,
+      type: 3}
+    position: {x: -153.10068, y: -11.195231, z: -152.38051}
+    yaw: 291
+    site: Cover 4
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -149.31636, y: -10.975492, z: -153.40471}
+    yaw: 211
+    site: Cover 4
+  - prefab: {fileID: 7092173995618701890, guid: 0078c84ad54886a4d9a3630d256033ae,
+      type: 3}
+    position: {x: -342, y: -17.427479, z: 25}
+    yaw: 267.99997
+    site: Cover 5
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -339.10654, y: -17.20146, z: 28.10287}
+    yaw: 313
+    site: Cover 5
+  - prefab: {fileID: 8302715451964605704, guid: 642e550d81a4c794899216475a3ff77f,
+      type: 3}
+    position: {x: 90, y: -13.1704035, z: 105}
+    yaw: 335
+    site: Cover 6
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 90.94295, y: -13.062303, z: 106.763756}
+    yaw: 355
+    site: Cover 6
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 92.271385, y: -12.966599, z: 104.62478}
+    yaw: 54.99999
+    site: Cover 6
+  - prefab: {fileID: 3283285726978075401, guid: 516e4b3bb3ffb1e49a2be35a743b437a,
+      type: 3}
+    position: {x: -150, y: -4.404741, z: -295}
+    yaw: 42
+    site: Cover 7
+  - prefab: {fileID: 4152216699587925398, guid: c626f57f7c050a340b6ad3aa3f5350bc,
+      type: 3}
+    position: {x: -145.8822, y: -4.305349, z: -295.20905}
+    yaw: 132
+    site: Cover 7
+  - prefab: {fileID: 2132011999748779249, guid: 73d1095e713796a46a4a4c956f748b44,
+      type: 3}
+    position: {x: 266, y: -2.7613537, z: 57}
+    yaw: 109
+    site: Cover 8
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 263.6206, y: -2.7226155, z: 56.232857}
+    yaw: 143.99998
+    site: Cover 8
+  - prefab: {fileID: 2763306254181473283, guid: b34a75bdeea91cc45b9b06fdb7bd195f,
+      type: 3}
+    position: {x: 346, y: -7.2237372, z: 57}
+    yaw: 176
+    site: Cover 9
+  - prefab: {fileID: 6167275981623953400, guid: a3660764c6d8893408ae09d960092917,
+      type: 3}
+    position: {x: 343.77325, y: -7.0442176, z: 54.43843}
+    yaw: 266
+    site: Cover 9
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 347.63586, y: -7.161844, z: 55.109505}
+    yaw: 186
+    site: Cover 9
+  - prefab: {fileID: 7092173995618701890, guid: 0078c84ad54886a4d9a3630d256033ae,
+      type: 3}
+    position: {x: 330, y: 15.152114, z: -151}
+    yaw: 243
+    site: Cover 10
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 331.31104, y: 15.039702, z: -146.96501}
+    yaw: 288
+    site: Cover 10
+  - prefab: {fileID: 8302715451964605704, guid: 642e550d81a4c794899216475a3ff77f,
+      type: 3}
+    position: {x: 170, y: 8.018012, z: -231}
+    yaw: 310
+    site: Cover 11
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 170.1092, y: 8.278243, z: -229.00299}
+    yaw: 330
+    site: Cover 11
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 172.21715, y: 8.012031, z: -230.38014}
+    yaw: 29.999994
+    site: Cover 11
+  - prefab: {fileID: 3283285726978075401, guid: 516e4b3bb3ffb1e49a2be35a743b437a,
+      type: 3}
+    position: {x: 122, y: -8.826688, z: 41}
+    yaw: 17
+    site: Cover 12
+  - prefab: {fileID: 4152216699587925398, guid: c626f57f7c050a340b6ad3aa3f5350bc,
+      type: 3}
+    position: {x: 125.82034, y: -8.680928, z: 42.550804}
+    yaw: 107
+    site: Cover 12
+  - prefab: {fileID: 2132011999748779249, guid: 73d1095e713796a46a4a4c956f748b44,
+      type: 3}
+    position: {x: -6, y: -13.171899, z: 73}
+    yaw: 84
+    site: Cover 13
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -7.832251, y: -13.107268, z: 71.299164}
+    yaw: 119
+    site: Cover 13
+  - prefab: {fileID: 2763306254181473283, guid: b34a75bdeea91cc45b9b06fdb7bd195f,
+      type: 3}
+    position: {x: -262, y: -18.812885, z: 57}
+    yaw: 151
+    site: Cover 14
+  - prefab: {fileID: 6167275981623953400, guid: a3660764c6d8893408ae09d960092917,
+      type: 3}
+    position: {x: -262.93555, y: -18.683401, z: 53.73737}
+    yaw: 241
+    site: Cover 14
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: -259.71844, y: -18.726103, z: 55.977974}
+    yaw: 161
+    site: Cover 14
+  - prefab: {fileID: 7092173995618701890, guid: 0078c84ad54886a4d9a3630d256033ae,
+      type: 3}
+    position: {x: 42, y: -8.729915, z: 9}
+    yaw: 218
+    site: Cover 15
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 41.482952, y: -8.806104, z: 13.211017}
+    yaw: 263
+    site: Cover 15
+  - prefab: {fileID: 8302715451964605704, guid: 642e550d81a4c794899216475a3ff77f,
+      type: 3}
+    position: {x: 42, y: -18.369593, z: 185}
+    yaw: 285
+    site: Cover 16
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 41.255, y: -18.437931, z: 186.85606}
+    yaw: 305
+    site: Cover 16
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 43.74746, y: -18.329586, z: 186.4988}
+    yaw: 4.999996
+    site: Cover 16
+  - prefab: {fileID: 3283285726978075401, guid: 516e4b3bb3ffb1e49a2be35a743b437a,
+      type: 3}
+    position: {x: -150, y: -13.09702, z: -87}
+    yaw: 352
+    site: Cover 17
+  - prefab: {fileID: 2132011999748779249, guid: 73d1095e713796a46a4a4c956f748b44,
+      type: 3}
+    position: {x: 250, y: 16.687326, z: -295}
+    yaw: 59
+    site: Cover 18
+  - prefab: {fileID: 1220650054893254761, guid: fc133bd6e47e42947af4b50bf0c182fd,
+      type: 3}
+    position: {x: 249.05823, y: 17.00981, z: -297.31583}
+    yaw: 94
+    site: Cover 18
