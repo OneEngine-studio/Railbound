@@ -275,11 +275,13 @@ namespace JUTPS.CameraSystems
         {
             var c = characterTarget;
             Transform body = c.transform;
+            float dt = Time.deltaTime;
             Vector3 smoothBody = SmoothBodyPosition();
 
             // where JU aimed the pivot (the spine plus the state's offsets), measured from the feet in the body's frame
             Vector3 local = Quaternion.Inverse(body.rotation) * (GetCurrentCameraState.GetCameraPivotPosition(TargetToFollow) - body.position);
-            spineLocal = local;
+            if (!followOn || SpineSmoothing <= 0f) spineLocal = local;
+            else if (dt > 0f) spineLocal = Vector3.Lerp(spineLocal, local, 1f - Mathf.Exp(-dt / SpineSmoothing));
             Vector3 target = smoothBody + body.rotation * spineLocal;
             followPos = target;
             followOn = true;
