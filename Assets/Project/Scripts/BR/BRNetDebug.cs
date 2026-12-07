@@ -156,10 +156,83 @@ namespace Railbound.BR
             ffStep++;
         }
 
+        // -netcheat: once landed, this client acts like a modified client and sends what the server must refuse or bound
+        // (BRNetHealth, BRLootSync); the server's log shows "[AntiCheat]" / "refused" lines, this log shows what was sent
+        private int cheatStep; private float nextCheat = -1f;
+        private readonly System.Collections.Generic.List<(JUHealth health, float before)> burst = new System.Collections.Generic.List<(JUHealth, float)>();
+        private void CheatTest()
+        {
+            if (!HasArg("-netcheat") || cheatStep >= 5 || Time.unscaledTime < nextCheat) return;
+            var nm = NetworkManager.Singleton;
+            var pc = JUGameManager.PlayerController;
+            var co = BRMatchCoordinator.Instance;   // landed in the live match (before it, nobody can be hurt)
+            if (nm == null || !nm.IsClient || pc == null || pc.IsDead || co == null || !co.IsMatchLive
+                || Railbound.Drop.DropCamera.Active || Railbound.Drop.DropRider.IsDropping(pc.gameObject)) return;
+            nextCheat = Time.unscaledTime + 5f;
+
+            BRNetBot near = null, far = null; float nearD = float.MaxValue, farD = 0f;
+            foreach (var b in FindObjectsByType<BRNetBot>(FindObjectsSortMode.None))
+            {
+                var bh = b.GetComponent<JUHealth>();
+                if (bh == null || bh.IsDead || Railbound.Drop.DropRider.IsDropping(b.gameObject)) continue;   // landed bots only
+                float d = Vector3.Distance(b.transform.position, pc.transform.position);
+                if (d < nearD) { nearD = d; near = b; }
+                if (d > farD) { farD = d; far = b; }
+            }
+            var myNet = pc.GetComponent<BRNetHealth>();
+            switch (cheatStep++)
+            {
+                case 0:   // one max-size hit on each of 12 bots in one frame: the server applies at most its per-second budget
+                    burst.Clear();
+                    foreach (var b in FindObjectsByType<BRNetBot>(FindObjectsSortMode.None))
+                    {
+                        var bh = b.GetComponent<JUHealth>();
+                        if (bh == null || bh.IsDead || Railbound.Drop.DropRider.IsDropping(b.gameObject) || Vector3.Distance(b.transform.position, pc.transform.position) > 700f) continue;
+                        burst.Add((bh, bh.Health));
+                        if (burst.Count >= 12) break;
+                    }
+                    if (burst.Count < 5) { cheatStep = 0; break; }   // bots still dropping: 5 x 250 is needed to cross the 1000 budget
+                    JUHealth.PendingAttacker = pc.gameObject;
+                    foreach (var (bh, _) in burst) bh.DoDamage(250f);
+                    JUHealth.PendingAttacker = null;
+                    Debug.Log($"[BRNetDebug] netcheat burst: 250 on each of {burst.Count} bots within 700 m in one frame (sent {burst.Count * 250})");
+                    break;
+                case 1:   // the burst as the server applied it (each copy shows the server's value by now), then a hit on the farthest bot
+                    float lost = 0f;
+                    foreach (var (bh, before) in burst) if (bh != null) lost += before - bh.Health;
+                    Debug.Log($"[BRNetDebug] netcheat burst result: the {burst.Count} bots lost {lost:0} health in total (server budget 1000/s)");
+                    if (far == null) break;
+                    JUHealth.PendingAttacker = pc.gameObject;
+                    far.GetComponent<JUHealth>().DoDamage(50f);
+                    JUHealth.PendingAttacker = null;
+                    Debug.Log($"[BRNetDebug] netcheat far hit: 50 on {far.name} at {farD:0} m (server refuses beyond 800 m)");
+                    break;
+                case 2:   // heals with no medkits behind them: the server accepts its starting allowance, one per cooldown
+                    if (myNet == null) break;
+                    for (int i = 0; i < 8; i++) myNet.ReportMedkitHeal(170f);
+                    Debug.Log("[BRNetDebug] netcheat heal spam: 8 medkit heals sent in one frame");
+                    break;
+                case 3:   // knock the nearest bot over while on foot
+                    if (near == null) break;
+                    near.GetComponent<BRNetHealth>().RequestImpact(Vector3.up * 20f, near.transform.position);
+                    Debug.Log($"[BRNetDebug] netcheat impact on {near.name} at {nearD:0} m while on foot");
+                    break;
+                case 4:   // report every placed loot item taken
+                    var sync = BRLootSync.Instance;
+                    if (sync == null) break;
+                    var report = typeof(BRLootSync).GetMethod("ReportTakenServerRpc", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    int n = BRLootSync.RegisteredCount;
+                    for (int id = 0; id < n; id++) report.Invoke(sync, new object[] { id, default(ServerRpcParams) });
+                    Debug.Log($"[BRNetDebug] netcheat loot wipe: {n} items reported taken (server taken count before: {BRLootSync.TakenCount})");
+                    break;
+            }
+        }
+
         private void TestAids()
         {
             HudShots();
             FriendlyFireTest();
+            CheatTest();
             string dir = ArgValue("-netshot");
             if (!string.IsNullOrEmpty(dir) && Time.unscaledTime >= nextShot && Time.realtimeSinceStartup > 12f)
             {

@@ -22,6 +22,14 @@ namespace Railbound.BR
     public class BRNetHealth : NetworkBehaviour
     {
         private const float MaxDamagePerReport = 250f;
+        // a client reports its own hits, so the server bounds them: damage per second over every body it hits (as RailboundVehicle
+        // does for vehicles), and only bodies within reach of the sender's character (farther than any weapon carries on MAP-2)
+        private const float MaxDamagePerSecond = 1000f;
+        private const float MaxHitRange = 800f;
+        // QA (-netdebug on the server): every damage report is logged as it arrives
+        private static readonly bool LogReports = System.Array.Exists(System.Environment.GetCommandLineArgs(), a => a == "-netdebug");
+        private static readonly System.Collections.Generic.Dictionary<ulong, (float window, float spent)> damageBudget =
+            new System.Collections.Generic.Dictionary<ulong, (float, float)>();
 
         private readonly NetworkVariable<float> netHealth = new NetworkVariable<float>(
             -1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -32,7 +40,6 @@ namespace Railbound.BR
 
         private JUHealth health;
         private float lastServerValue = -1f;
-        private float nextHealReport;
 
         // a copy of a body on this machine (not the server's, not the owner's): how it moves and where this machine last shot it
         private const float ResyncSeconds = 1.2f;        // a local hit the server did not confirm is undone after this
@@ -137,6 +144,52 @@ namespace Railbound.BR
         /// <summary>A new match: no plate has been used yet.</summary>
         public static void ResetPlates() => platesUsed.Clear();
 
+        /// <summary>Server: the character (not a vehicle) that client <paramref name="clientId"/> controls, or null.</summary>
+        public static GameObject ServerCharacterOf(ulong clientId)
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm == null || !nm.IsServer) return null;
+            if (nm.ConnectedClients.TryGetValue(clientId, out var client) && client.PlayerObject != null
+                && client.PlayerObject.GetComponent<JUCharacterController>() != null)
+                return client.PlayerObject.gameObject;
+            foreach (var no in nm.SpawnManager.GetClientOwnedObjects(clientId))
+                if (no != null && no.GetComponent<JUCharacterController>() != null) return no.gameObject;
+            return null;
+        }
+
+        // ------------------------------------------------------------------ medkits
+        // The owner heals itself with a medkit; the server only accepts heals it can account for: the medkits a player can start
+        // with (the best FIELD MEDKIT level in the Nakama skill table) plus the medkit pickups the server saw this player take.
+        private const int MaxStartingMedkits = 4, MaxCarriedMedkits = 12;
+        private const float MaxHealPerMedkit = 170f, MedkitCooldown = 0.9f;   // PlayerMedkitSystem: 1 s between uses
+        private int serverMedkits = MaxStartingMedkits;
+        private float lastServerHeal = -99f, healPendingUntil = -99f;
+
+        /// <summary>The owner used a medkit and healed <paramref name="amount"/> here: the server applies it if it accepts it.</summary>
+        public void ReportMedkitHeal(float amount)
+        {
+            if (!IsSpawned || IsServer || amount <= 0f) return;   // a host's own body is healed already
+            healPendingUntil = Time.time + 1.5f;
+            MedkitServerRpc(amount);
+        }
+
+        [ServerRpc]
+        private void MedkitServerRpc(float amount)
+        {
+            if (health == null || health.IsDead) return;
+            if (serverMedkits <= 0 || Time.time - lastServerHeal < MedkitCooldown)
+            {
+                Debug.LogWarning($"[Medkit] heal for {name} refused (medkits {serverMedkits}, {Time.time - lastServerHeal:0.00}s since the last)");
+                return;
+            }
+            serverMedkits--;
+            lastServerHeal = Time.time;
+            health.Health = Mathf.Min(health.Health + Mathf.Clamp(amount, 0f, MaxHealPerMedkit), health.MaxHealth);
+        }
+
+        /// <summary>Server: this player took a medkit pickup.</summary>
+        public void ServerAddMedkits(int count) => serverMedkits = Mathf.Min(serverMedkits + Mathf.Max(0, count), MaxCarriedMedkits);
+
         // ------------------------------------------------------------------ vehicle hits (knockdown)
         /// <summary>Who runs this body's physics: the server for a bot, the owner for a player.</summary>
         private bool SimulatesBody => GetComponent<BRNetBot>() != null ? IsServer : IsOwner;
@@ -167,14 +220,33 @@ namespace Railbound.BR
 
         private float predictedImpactAt = -99f;
 
+        private float lastServerImpact = -99f;
+        private const float ImpactReach = 15f;   // a car at 30 m/s with ~0.3 s of lag between the driver and the server
+
         [ServerRpc(RequireOwnership = false)]
-        private void ImpactServerRpc(Vector3 velocity, Vector3 point)
+        private void ImpactServerRpc(Vector3 velocity, Vector3 point, ServerRpcParams rpcParams = default)
         {
             if (health == null) return;
+            // only the driver of a vehicle right beside this body can throw it, and not more often than a real run-over (0.75 s cooldown)
+            if (!SenderDrivesNear(rpcParams.Receive.SenderClientId) || Time.time - lastServerImpact < 0.5f)
+            {
+                Debug.LogWarning($"[Impact] throw of {name} by client {rpcParams.Receive.SenderClientId} refused");
+                return;
+            }
+            lastServerImpact = Time.time;
             velocity = Vector3.ClampMagnitude(velocity, MaxImpactSpeed);
             // a dedicated server is no client: a ClientRpc does not run here, and the server is the one that simulates a bot
             ApplyImpact(velocity, point);
             ImpactClientRpc(velocity, point);
+        }
+
+        private bool SenderDrivesNear(ulong sender)
+        {
+            var me = ServerCharacterOf(sender);
+            if (me == null) return false;
+            foreach (var v in Railbound.Vehicles.RailboundVehicle.All)
+                if (v != null && v.Driver == me && (v.transform.position - transform.position).sqrMagnitude < ImpactReach * ImpactReach) return true;
+            return false;
         }
 
         [ClientRpc]
@@ -316,13 +388,36 @@ namespace Railbound.BR
         [ServerRpc(RequireOwnership = false)]
         private void ReportDamageServerRpc(float damage, ulong attackerId, Unity.Collections.FixedString32Bytes weapon, bool head, ServerRpcParams rpcParams = default)
         {
+            if (LogReports) Debug.Log($"[AntiCheat] report {damage:0} on {name} from client {rpcParams.Receive.SenderClientId}: dead={health != null && health.IsDead} aboard={Railbound.Drop.DropRider.IsAboard(gameObject)}");
             if (health == null || health.IsDead) return;
             if (Railbound.Drop.DropRider.IsAboard(gameObject)) return;   // nobody in the plane can be hurt
+            ulong sender = rpcParams.Receive.SenderClientId;
+
+            // another body (not the sender's own: fall damage) must be within reach of the sender's character
+            if (OwnerClientId != sender)
+            {
+                var me = ServerCharacterOf(sender);
+                if (me == null || (me.transform.position - transform.position).sqrMagnitude > MaxHitRange * MaxHitRange)
+                {
+                    Debug.LogWarning($"[AntiCheat] hit on {name} from client {sender} refused: " + (me == null ? "no character" : $"{Vector3.Distance(me.transform.position, transform.position):0} m away"));
+                    return;
+                }
+            }
+
+            float now = Time.unscaledTime;
+            damageBudget.TryGetValue(sender, out var b);
+            if (now - b.window > 1f) b = (now, 0f);
+            float requested = Mathf.Clamp(damage, 0f, MaxDamagePerReport);
+            float applied = Mathf.Min(requested, Mathf.Max(0f, MaxDamagePerSecond - b.spent));
+            if (b.spent <= MaxDamagePerSecond && b.spent + requested > MaxDamagePerSecond)   // once per window: the report that crosses the budget
+                Debug.LogWarning($"[AntiCheat] client {sender} reported over {MaxDamagePerSecond:0} damage in one second; the excess is dropped");
+            damageBudget[sender] = (b.window, b.spent + requested);
+            if (applied <= 0f) return;
 
             // the kill is credited to the shooter, but only to a character that the reporting client really owns
             GameObject attacker = null;
             if (attackerId != 0 && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(attackerId, out var attackerObject)
-                && attackerObject.OwnerClientId == rpcParams.Receive.SenderClientId)
+                && attackerObject.OwnerClientId == sender)
                 attacker = attackerObject.gameObject;
 
             JUHealth.PendingAttacker = attacker;
@@ -331,16 +426,9 @@ namespace Railbound.BR
             health.LastHitWasHead = head && attacker != null;
             health.LastHitTime = Time.time;
             JUHealth.PendingAttackWeapon = attacker != null ? weaponId : "";
-            health.DoDamage(Mathf.Clamp(damage, 0f, MaxDamagePerReport));
+            health.DoDamage(applied);
             JUHealth.PendingAttacker = null;
             JUHealth.PendingAttackWeapon = "";
-        }
-
-        [ServerRpc]
-        private void ReportHealServerRpc(float newHealth)
-        {
-            if (health == null || health.IsDead) return;
-            if (newHealth > health.Health) health.Health = Mathf.Min(newHealth, health.MaxHealth);
         }
 
         private void Update()
@@ -371,19 +459,12 @@ namespace Railbound.BR
                 lastPos = p; hasLastPos = true;
             }
 
-            // a local hit the server never confirmed (it missed there, or the report was refused): back to the server's value
+            // a local hit or heal the server never confirmed (it missed there, or the report was refused): back to the server's value
             if (lastServerValue >= 0f && !health.IsDead && Time.time - lastLocalDamageAt > ResyncSeconds && Mathf.Abs(health.Health - lastServerValue) > 0.5f
-                && !(IsOwner && health.Health > lastServerValue))
+                && !(IsOwner && health.Health > lastServerValue && Time.time < healPendingUntil))
             {
                 health.Health = Mathf.Clamp(lastServerValue, 0f, health.MaxHealth);
                 health.CheckHealthState();
-            }
-
-            // the owner heals itself locally (medkit): tell the server, or the next published value would undo it
-            if (IsOwner && lastServerValue >= 0f && !health.IsDead && health.Health > lastServerValue + 0.5f && Time.unscaledTime >= nextHealReport)
-            {
-                nextHealReport = Time.unscaledTime + 0.25f;
-                ReportHealServerRpc(health.Health);
             }
         }
     }

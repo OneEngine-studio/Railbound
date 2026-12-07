@@ -182,6 +182,9 @@ namespace Railbound.Gameplay
             float actualHealed = targetHealth - previousHealth;
 
             _juHealth.Health = targetHealth;
+            // in a networked match the server applies the heal (and checks this player had a medkit to use)
+            var netHealth = GetComponent<Railbound.BR.BRNetHealth>();
+            if (netHealth != null) netHealth.ReportMedkitHeal(actualHealed);
 
             // Trigger events and effects
             PlayAudio(healSuccessSfx, 0.9f);

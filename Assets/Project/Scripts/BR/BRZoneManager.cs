@@ -195,6 +195,31 @@ namespace Railbound.BR
             BRMatchCoordinator.EnsureExists(gameObject);
         }
 
+        private const float BuildingMargin = 15f, BuildingMinSize = 5f;
+
+        /// <summary>Farthest corner (flat distance from <paramref name="center"/>) of any building-sized static collider
+        /// within <paramref name="maxReach"/>; 0 when there is none. The server's value reaches clients via NetStartRadius.</summary>
+        private static float BuildingReach(Vector3 center, float maxReach)
+        {
+            float reach = 0f;
+            var c2 = new Vector2(center.x, center.z);
+            foreach (var col in FindObjectsByType<Collider>(FindObjectsSortMode.None))
+            {
+                if (col.isTrigger || col.attachedRigidbody != null || col is TerrainCollider) continue;
+                Bounds b = col.bounds;
+                if (b.size.y < BuildingMinSize || b.size.x < BuildingMinSize || b.size.z < BuildingMinSize) continue;
+                float far = 0f;
+                for (int i = 0; i < 4; i++)
+                {
+                    var corner = new Vector2((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.z : b.max.z);
+                    far = Mathf.Max(far, Vector2.Distance(c2, corner));
+                }
+                if (far <= maxReach) reach = Mathf.Max(reach, far);
+            }
+            Debug.Log($"[BRZone] farthest building corner {reach:F0} m from {center:F0}");
+            return reach;
+        }
+
         /// <summary>Center/size of the opening ring from the match setup, and phase radii scaled to it.</summary>
         private void ResolvePlayArea()
         {
@@ -205,6 +230,8 @@ namespace Railbound.BR
                 {
                     initialCenter = new Vector3(setup.MapCenter.x, 0f, setup.MapCenter.z);
                     initialRadius = setup.MapRadius + Mathf.Max(0f, outerMargin);
+                    // MAP-2's buildings reach past the loot circle; open the ring around all of them.
+                    initialRadius = Mathf.Max(initialRadius, BuildingReach(initialCenter, setup.MapRadius * 1.5f) + BuildingMargin);
                 }
             }
 

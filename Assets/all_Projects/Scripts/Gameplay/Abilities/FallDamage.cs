@@ -53,8 +53,9 @@ namespace JUTPS.ActionScripts
                 //Landing
                 if (FallDamageIntensity > 0)
                 {
-                    //Camera Shake
-                    if (FX.Shaker.GetCurrentCameraInstance() != null)
+                    //Camera Shake: Railbound only for a real fall (>= 3 m/s down, as MovementFeel's landing); running over bumps leaves
+                    //the ground for a moment and shook the camera on every step
+                    if (FallDamageIntensity >= 0.6f && FX.Shaker.GetCurrentCameraInstance() != null)
                     {
                         FX.Shaker.GetCurrentCameraInstance().Shake(FallDamageIntensity + 3, 0.2f, 30, 3, 6, CameraShakeIntensity * FallDamageIntensity / 30);
                     }

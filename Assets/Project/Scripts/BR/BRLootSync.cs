@@ -213,10 +213,28 @@ namespace Railbound.BR
             taken.Add(id);
         }
 
+        private const float TakeReach = 8f;   // as for armor plates: the item may have rolled a little on the client
+
         [ServerRpc(RequireOwnership = false)]
-        private void ReportTakenServerRpc(int id)
+        private void ReportTakenServerRpc(int id, ServerRpcParams rpcParams = default)
         {
+            var item = ItemById(id);
+            if (item == null || !item.activeInHierarchy) { AddTaken(id); return; }   // gone on the server too
+
+            // only a player standing at the item can take it (a client could otherwise empty the whole map)
+            var me = BRNetHealth.ServerCharacterOf(rpcParams.Receive.SenderClientId);
+            if (me == null || (me.transform.position - item.transform.position).sqrMagnitude > TakeReach * TakeReach)
+            {
+                Debug.LogWarning($"[BRLootSync] item {id} reported taken by client {rpcParams.Receive.SenderClientId} far from it: refused");
+                return;
+            }
             AddTaken(id);
+            // the first player to take a medkit gets it on the server's count (BRNetHealth checks heals against it)
+            if (seenTaken.Add(id))
+            {
+                var medkit = item.GetComponent<Railbound.Gameplay.MedkitPickup>();
+                if (medkit != null && me.TryGetComponent(out BRNetHealth net)) net.ServerAddMedkits(medkit.medkitsToGive);
+            }
         }
 
         private void HandleTakenChanged(NetworkListEvent<int> change)
