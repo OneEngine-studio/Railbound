@@ -403,7 +403,9 @@ namespace Railbound.BR
                 endMatchVal.text = Mmss(matchLength);
                 int listed = FillStandings(c);
                 standingsRows.parent.gameObject.SetActive(listed > 1);
-                endMain.anchoredPosition = new Vector2(listed > 1 ? -215f : 0f, 0f);
+                // the column fills the space left of the standings (panel 390 wide, 70 from the edge), so everything centres in it
+                endMain.offsetMin = Vector2.zero;
+                endMain.offsetMax = new Vector2(listed > 1 ? -(390f + 70f) : 0f, 0f);
                 HideOtherScreens();
 
                 // XP and coins for this match. On a dedicated server the SERVER reports the result to Nakama and Nakama pays it: this screen
@@ -588,7 +590,9 @@ namespace Railbound.BR
             // the title, tiles, rewards and buttons; moved left when the standings are shown beside them
             endMain = NewRect("Main", end, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             endTitle = NewText("Title", endMain, "", 110, fontBold, Color.white, 26f, TextAlignmentOptions.Center);
-            var et = endTitle.rectTransform; et.anchorMin = et.anchorMax = new Vector2(0.5f, 0.5f); et.pivot = new Vector2(0.5f, 0.5f); et.anchoredPosition = new Vector2(0, 90); et.sizeDelta = new Vector2(1500, 140);
+            // as wide as the column less a margin each side; a long title shrinks to fit instead of running off the screen
+            var et = endTitle.rectTransform; et.anchorMin = new Vector2(0f, 0.5f); et.anchorMax = new Vector2(1f, 0.5f); et.pivot = new Vector2(0.5f, 0.5f); et.anchoredPosition = new Vector2(0, 90); et.sizeDelta = new Vector2(-120f, 140);
+            endTitle.enableAutoSizing = true; endTitle.fontSizeMin = 48f; endTitle.fontSizeMax = 110f;
             var rule = NewImage("Rule", endMain, px, Railbound.UI.Kit.RBTheme.Signal); var rr = rule.rectTransform;
             rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 0.5f); rr.pivot = new Vector2(0.5f, 0.5f); rr.anchoredPosition = new Vector2(0, 14); rr.sizeDelta = new Vector2(520, 2);
             endWinner = NewText("Winner", endMain, "", 30, fontSemi, Dim, 10f, TextAlignmentOptions.Center); endWinner.richText = true;
