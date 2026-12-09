@@ -177,6 +177,16 @@ namespace Railbound.BR
             }
             _instance = this;
 
+            InitPlayArea();
+
+            SetupVisualBarrier();
+
+            // the match state machine (alive count, killfeed, winner) lives next to the storm
+            BRMatchCoordinator.EnsureExists(gameObject);
+        }
+
+        private void InitPlayArea()
+        {
             ResolvePlayArea();
 
             localStartRadius = initialRadius;
@@ -188,18 +198,13 @@ namespace Railbound.BR
 
             interpolatedRadius = initialRadius;
             interpolatedCenter = initialCenter;
-
-            SetupVisualBarrier();
-
-            // the match state machine (alive count, killfeed, winner) lives next to the storm
-            BRMatchCoordinator.EnsureExists(gameObject);
         }
 
-        private const float BuildingMargin = 15f, BuildingMinSize = 5f;
+        internal const float BuildingMargin = 15f, BuildingMinSize = 5f;
 
         /// <summary>Farthest corner (flat distance from <paramref name="center"/>) of any building-sized static collider
         /// within <paramref name="maxReach"/>; 0 when there is none. The server's value reaches clients via NetStartRadius.</summary>
-        private static float BuildingReach(Vector3 center, float maxReach)
+        internal static float BuildingReach(Vector3 center, float maxReach)
         {
             float reach = 0f;
             var c2 = new Vector2(center.x, center.z);
@@ -230,8 +235,6 @@ namespace Railbound.BR
                 {
                     initialCenter = new Vector3(setup.MapCenter.x, 0f, setup.MapCenter.z);
                     initialRadius = setup.MapRadius + Mathf.Max(0f, outerMargin);
-                    // MAP-2's buildings reach past the loot circle; open the ring around all of them.
-                    initialRadius = Mathf.Max(initialRadius, BuildingReach(initialCenter, setup.MapRadius * 1.5f) + BuildingMargin);
                 }
             }
 
@@ -247,6 +250,11 @@ namespace Railbound.BR
 
         private void Start()
         {
+            // again: MAP-2's props exist now (built on sceneLoaded), so the ring opens around every building
+            var setup = FindFirstObjectByType<BRMatchSetup>();
+            if (followMatchSetup && setup != null) setup.CoverBuildings();
+            InitPlayArea();
+            Debug.Log($"[BRZone] opening ring {initialRadius:F0} m around {initialCenter:F0}");
             if (IsAuthority)
             {
                 // ZoneRoutine resets the synced state itself and, on a networked server, waits for the first player

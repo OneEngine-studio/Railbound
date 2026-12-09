@@ -938,16 +938,34 @@ namespace Railbound.Drop
             startScale = transform.localScale;
             startPos = transform.position;
             startRot = transform.rotation;
-            // where it comes down: 5 m ahead, on whatever is under that point (not the jumper or the canopy itself)
+            // where it comes down: 5 m ahead, unless that ground is higher than where the jumper landed (uphill, a rock, a tree):
+            // then to the side or behind, so it never ends up lying above the jumper's head
+            float landed = GroundUnder(startPos);
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3 best = forward; float bestY = float.MaxValue;
+            foreach (var dir in new[] { forward, right, -right, -forward })
+            {
+                float g = GroundUnder(startPos + dir * 5f);
+                if (g <= landed + 0.3f) { best = dir; bestY = g; break; }
+                if (g < bestY) { best = dir; bestY = g; }
+            }
+            forward = best;
             Vector3 ahead = startPos + forward * 5f;
-            float groundY = startPos.y - 4f;
-            foreach (var h in Physics.RaycastAll(ahead + Vector3.up * 2f, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore))
+            endPos = new Vector3(ahead.x, bestY + 0.15f, ahead.z);
+            endRot = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(10f, 0f, 0f) * Quaternion.Inverse(Quaternion.LookRotation(forward, Vector3.up)) * startRot;
+        }
+
+        // the highest solid thing under a point (not the jumper, not the canopy itself, not loose props)
+        private float GroundUnder(Vector3 p)
+        {
+            float y = startPos.y - 40f;
+            foreach (var h in Physics.RaycastAll(new Vector3(p.x, startPos.y + 2f, p.z), Vector3.down, 60f, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (h.collider == null || h.collider.transform.IsChildOf(transform) || h.collider.attachedRigidbody != null) continue;
-                if (h.point.y > groundY) groundY = h.point.y;
+                if (h.collider.GetComponentInParent<JUCharacterController>() != null) continue;
+                if (h.point.y > y) y = h.point.y;
             }
-            endPos = new Vector3(ahead.x, groundY + 0.15f, ahead.z);
-            endRot = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(10f, 0f, 0f) * Quaternion.Inverse(Quaternion.LookRotation(forward, Vector3.up)) * startRot;
+            return y;
         }
 
         private void Update()

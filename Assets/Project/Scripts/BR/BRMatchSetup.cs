@@ -118,6 +118,7 @@ namespace Railbound.BR
 
         private void Start()
         {
+            CoverBuildings();
             Generate();
         }
 
@@ -144,6 +145,20 @@ namespace Railbound.BR
                 return NetworkedSeed;
 
             return Random.Range(1, int.MaxValue);
+        }
+
+        private bool buildingsCovered;
+
+        /// <summary>MAP-2's buildings reach past the default circle: spawns, loot, vehicles, the drop and the storm all use one circle
+        /// around all of them. The props are built on sceneLoaded (after every Awake, before any Start), the same on server and clients.</summary>
+        public void CoverBuildings()
+        {
+            if (buildingsCovered) return;
+            buildingsCovered = true;
+            float reach = BRZoneManager.BuildingReach(MapCenter, MapRadius * 1.5f);
+            if (reach + BRZoneManager.BuildingMargin <= MapRadius) return;
+            Debug.Log($"[BRMatchSetup] play area grows from {MapRadius:F0} m to {reach + BRZoneManager.BuildingMargin:F0} m to cover every building");
+            MapRadius = reach + BRZoneManager.BuildingMargin;
         }
 
         [ContextMenu("Regenerate Match Layout")]
