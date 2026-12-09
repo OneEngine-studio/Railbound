@@ -389,11 +389,29 @@ public class JUNetworkPlayer : NetworkBehaviour
         airborneSince = -1f;
     }
 
+    private float nextItemRetry, nextItemWarn;
     private void Update()
     {
         if (IsSpawned && IsOwner) GroundGuard();
         if (IsSpawned && IsOwner) Railbound.BR.PuppetPoseSync.Publish(characterController, pose, ref nextPosePublish);
         if (isPuppet && IsSpawned && !IsOwner) characterController.PuppetUpdate(pose.Value.Firing, pose.Value.Reloading, pose.Value.Look);
+        // the held item: the change event fires once, and the copy's switch is refused while it is (still) flagged reloading, driving,
+        // ragdolled... so other players kept seeing bare hands. Retry until this copy holds what the owner holds.
+        if (IsSpawned && !IsOwner && inventory != null && Time.unscaledTime >= nextItemRetry && inventory.CurrentRightHandItemID != rightHandItem.Value)
+        {
+            nextItemRetry = Time.unscaledTime + 0.25f;
+            // JUInventory.SwitchToItem returns early when its 'item in use' already is that item, without setting the id: clear it first
+            if (inventory.CurrentRightHandItemID != rightHandItem.Value) inventory.HoldableItemInUseInRightHand = null;
+            ApplyRemoteItem(rightHandItem.Value);
+            if (inventory.CurrentRightHandItemID != rightHandItem.Value && Time.unscaledTime >= nextItemWarn && characterController != null)
+            {
+                nextItemWarn = Time.unscaledTime + 10f;
+                var ids = new System.Text.StringBuilder();
+                foreach (var it in inventory.HoldableItensRightHand) if (it != null) ids.Append(' ').Append(it.ItemSwitchID).Append(':').Append(it.name).Append(it.Unlocked ? "" : "(locked)");
+                Debug.LogWarning($"[JUNetworkPlayer] copy items:{ids} inUse={(inventory.HoldableItemInUseInRightHand != null ? inventory.HoldableItemInUseInRightHand.name : "none")} invEnabled={inventory.enabled} ccEnabled={characterController.enabled}");
+                Debug.LogWarning($"[JUNetworkPlayer] copy of player {OwnerClientId} cannot take item {rightHandItem.Value} (holds {inventory.CurrentRightHandItemID}): reloading={characterController.IsReloading} driving={characterController.IsDriving} ragdolled={characterController.IsRagdolled} dead={characterController.IsDead}");
+            }
+        }
 
         if (IsOwner && IsSpawned && inventory != null && rightHandItem.Value != inventory.CurrentRightHandItemID)
         {

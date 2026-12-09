@@ -228,11 +228,61 @@ namespace Railbound.BR
             }
         }
 
+        // -netitems: held-item and grenade sync. A client cycles its own right-hand items (guns, the katana, a grenade it throws);
+        // every peer logs what it sees each other player hold, and how many throw replicas it showed (ThrowSync).
+        private float nextItemSwitch = -1f, nextItemLog = -1f; private int itemStep;
+        private void ItemsTest()
+        {
+            if (!HasArg("-netitems")) return;
+            var nm = NetworkManager.Singleton;
+            if (nm == null || !nm.IsListening) return;
+            if (Time.unscaledTime >= nextItemLog)
+            {
+                nextItemLog = Time.unscaledTime + 2f;
+                var sb = new StringBuilder("[NetItems] ");
+                sb.Append(nm.IsServer ? "server" : "client " + nm.LocalClientId).Append(" sees:");
+                foreach (var np in FindObjectsByType<JUNetworkPlayer>(FindObjectsSortMode.None))
+                {
+                    if (np.IsOwner) continue;
+                    var inv = np.GetComponent<JUTPS.InventorySystem.JUInventory>();
+                    sb.Append(" p").Append(np.OwnerClientId).Append('=').Append(HeldName(inv));
+                }
+                sb.Append(" | throws sent ").Append(ThrowSync.Sent).Append(" shown ").Append(ThrowSync.Shown);
+                Debug.Log(sb.ToString());
+            }
+            var pc = JUGameManager.PlayerController;
+            var co = BRMatchCoordinator.Instance;
+            if (nm.IsServer || pc == null || pc.IsDead || co == null || !co.IsMatchLive || Railbound.Drop.DropCamera.Active
+                || Railbound.Drop.DropRider.IsDropping(pc.gameObject) || Time.unscaledTime < nextItemSwitch) return;
+            nextItemSwitch = Time.unscaledTime + 4f;
+            var me = pc.GetComponent<JUTPS.InventorySystem.JUInventory>();
+            if (me == null || me.HoldableItensRightHand == null) return;
+            var items = me.HoldableItensRightHand;
+            var item = items[itemStep++ % items.Length];
+            if (item == null) return;
+            item.Unlocked = true;
+            if (item.ItemQuantity <= 0) item.ItemQuantity = 1;
+            pc.SwitchToItem(item.ItemSwitchID, true);
+            Debug.Log($"[NetItems] me ({nm.LocalClientId}) switch to id {item.ItemSwitchID} '{item.name}' -> holding {HeldName(me)}");
+            if (item is JUTPS.ItemSystem.ThrowableItem th) { th.UseItem(); Debug.Log($"[NetItems] me threw '{th.name}' (sent {ThrowSync.Sent})"); }
+        }
+
+        private static string HeldName(JUTPS.InventorySystem.JUInventory inv)
+        {
+            if (inv == null) return "?";
+            int id = inv.CurrentRightHandItemID;
+            if (id < 0) return "hands";
+            if (inv.HoldableItensRightHand != null)
+                foreach (var it in inv.HoldableItensRightHand) if (it != null && it.ItemSwitchID == id) return id + ":" + it.name;
+            return id + ":?";
+        }
+
         private void TestAids()
         {
             HudShots();
             FriendlyFireTest();
             CheatTest();
+            ItemsTest();
             string dir = ArgValue("-netshot");
             if (!string.IsNullOrEmpty(dir) && Time.unscaledTime >= nextShot && Time.realtimeSinceStartup > 12f)
             {

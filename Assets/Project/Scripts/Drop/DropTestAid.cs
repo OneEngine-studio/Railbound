@@ -215,6 +215,12 @@ namespace Railbound.Drop
             Check(DropHud.SteerPromptShown, "STEER prompt shows");
             Check(-rider.Velocity.y < DropTuning.ChuteFallForward + 2f, $"the canopy slows the fall ({-rider.Velocity.y:F1} m/s)");
             Shot("4_canopy");
+            DropCamera.TestPitch = 80f;   // looking straight down: own body and pack must not fill the view
+            yield return new WaitForSecondsRealtime(0.4f);
+            Line($"looking down: own body hidden {DropRider.OwnBodyHidden}");
+            Check(DropRider.OwnBodyHidden, "first person under the canopy: own body and pack only cast shadows");
+            Shot("4c_canopy_down");
+            DropCamera.TestPitch = 14f;
             if (mode == "dive") DropRider.TestMove = new Vector2(0.7f, 0.6f);
             double chuteStart = DropDirector.Now;
             while (rider.Phase == DropPhase.Parachute && DropDirector.Now - chuteStart < 40) yield return null;

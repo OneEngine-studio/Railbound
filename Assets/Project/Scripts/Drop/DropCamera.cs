@@ -34,6 +34,8 @@ namespace Railbound.Drop
         private Camera cam;
         private JUCharacterController body;
         private Transform head;
+        /// <summary>Test aid: look this many degrees down (set, read once, cleared).</summary>
+        public static float TestPitch = float.NaN;
         private float yaw, pitch = 14f, zoom = 42f, fovBase = 60f, fov, dist, blendSeconds = 0.7f;
         private float blend = 1f;
         private Quaternion camLocal = Quaternion.identity;
@@ -232,6 +234,7 @@ namespace Railbound.Drop
             pitch -= my * vsens * Railbound.UI.LookSettings.VerticalScale;
             // leaving the plane the view tips down toward the ground (the player can still look anywhere)
             if (fps && fromPhase == DropPhase.Aboard && blend < 1f && pitch < 22f) pitch = Mathf.MoveTowards(pitch, 22f, 45f * dt);
+            if (!float.IsNaN(TestPitch)) { pitch = TestPitch; TestPitch = float.NaN; }
             pitch = phase == DropPhase.Aboard ? Mathf.Clamp(pitch, -15f, 70f) : Mathf.Clamp(pitch, -60f, 85f);
             if (phase == DropPhase.Aboard && look)
             {

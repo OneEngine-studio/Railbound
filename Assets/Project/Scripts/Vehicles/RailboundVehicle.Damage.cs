@@ -422,7 +422,7 @@ namespace Railbound.Vehicles
 
         private static void OnExplosion(JUTPS.PhysicsScripts.Explosion e)
         {
-            if (e == null) return;
+            if (e == null || e.Replica) return;   // another machine's grenade: that machine reports the damage
             var nm = Unity.Netcode.NetworkManager.Singleton;
             // on a client the grenade is the local player's; on the server it is a bot's (no attacker to credit)
             GameObject attacker = nm != null && nm.IsListening && !nm.IsServer && JUGameManager.PlayerController != null ? JUGameManager.PlayerController.gameObject : null;

@@ -17,6 +17,10 @@ namespace JUTPS.ItemSystem
         public Vector3 DirectionToThrow = Vector3.forward;
 
         [HideInInspector] public bool IsThrowed = false;
+        /// <summary>Railbound: a copy shown for another machine's throw (no damage, no vehicle hit, no credit).</summary>
+        [System.NonSerialized] public bool Replica;
+        /// <summary>Railbound: a throw on this machine (the item, the thrown copy, the impulse and torque given to it).</summary>
+        public static event System.Action<ThrowableItem, GameObject, Vector3, Vector3> Thrown;
         public override void UseItem()
         {
             if (ItemQuantity <= 0 || CanUseItem == false || IsThrowed == true) return;
@@ -43,12 +47,13 @@ namespace JUTPS.ItemSystem
 
             if (SecondsToDestroy > 0) Destroy(throwedGameobject, SecondsToDestroy);
 
+            Vector3 impulse = throwDirection * forceToThrow + ((Owner != null) ? Owner.transform.up : Vector3.up) * ThrowUpForce;
+            Vector3 torque = new Vector3(Random.Range(-angularForce, angularForce), Random.Range(-angularForce, angularForce), Random.Range(-angularForce, angularForce));
             if (throwedGameobject.TryGetComponent(out Rigidbody rb))
             {
                 rb.isKinematic = false;
-                rb.AddForce(throwDirection * forceToThrow, ForceMode.Impulse);
-                rb.AddForce(((Owner != null) ? Owner.transform.up : Vector3.up) * ThrowUpForce, ForceMode.Impulse);
-                rb.AddTorque(new Vector3(Random.Range(-angularForce, angularForce), Random.Range(-angularForce, angularForce), Random.Range(-angularForce, angularForce)), ForceMode.Impulse);
+                rb.AddForce(impulse, ForceMode.Impulse);
+                rb.AddTorque(torque, ForceMode.Impulse);
             }
 
             if (throwedGameobject.TryGetComponent(out Collider col))
@@ -57,7 +62,24 @@ namespace JUTPS.ItemSystem
                 col.isTrigger = false;
             }
 
+            Thrown?.Invoke(this, throwedGameobject, impulse, torque);
             return throwedGameobject;
+        }
+
+        /// <summary>Railbound: shows another machine's throw here: the same item, from the same point, with the same push. It only looks
+        /// and sounds like the real one; the thrower's machine does the damage.</summary>
+        public GameObject ThrowReplica(Vector3 position, Quaternion rotation, Vector3 impulse, Vector3 torque)
+        {
+            GameObject copy = Instantiate(gameObject, position, rotation);
+            copy.transform.localScale = transform.lossyScale;
+            var item = copy.GetComponent<ThrowableItem>();
+            item.IsThrowed = true;
+            item.Replica = true;
+            if (SecondsToDestroy > 0) Destroy(copy, SecondsToDestroy);
+            if (copy.TryGetComponent(out Rigidbody rb)) { rb.isKinematic = false; rb.AddForce(impulse, ForceMode.Impulse); rb.AddTorque(torque, ForceMode.Impulse); }
+            if (copy.TryGetComponent(out Collider col)) { col.enabled = true; col.isTrigger = false; }
+            copy.SetActive(true);
+            return copy;
         }
 
         private void OnDrawGizmos()

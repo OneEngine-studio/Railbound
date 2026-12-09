@@ -151,10 +151,10 @@ namespace JUTPS.InventorySystem
         {
             if (IsALoot)
             {
-                AllHoldableItems = GetComponentsInChildren<JUHoldableItem>();
+                AllHoldableItems = GetComponentsInChildren<JUHoldableItem>(true);
                 HoldableItensLeftHand = GetAllItemsOnCharacterHand(gameObject, false);
                 HoldableItensRightHand = GetAllItemsOnCharacterHand(gameObject, true);
-                AllItems = GetComponentsInChildren<JUItem>();
+                AllItems = GetComponentsInChildren<JUItem>(true);
                 return;
             }
 
@@ -180,10 +180,10 @@ namespace JUTPS.InventorySystem
                     return;
                 }
 
-                AllHoldableItems = GetComponentsInChildren<JUHoldableItem>();
+                AllHoldableItems = GetComponentsInChildren<JUHoldableItem>(true);
                 HoldableItensLeftHand = GetAllItemsOnCharacterHand(gameObject, false);
                 HoldableItensRightHand = GetAllItemsOnCharacterHand(gameObject, true);
-                AllItems = GetComponentsInChildren<JUItem>();
+                AllItems = GetComponentsInChildren<JUItem>(true);
             }
         }
         public static void CorrectSwitchIDs(JUHoldableItem[] ItemsArray)
@@ -263,7 +263,7 @@ namespace JUTPS.InventorySystem
             if (anim.GetBoneTransform(HumanBodyBones.RightHand) == null) { Debug.LogWarning("Unable to find items in hands because the animator is not a humanoid"); return null; }
 
             Transform hand = RightHand ? anim.GetBoneTransform(HumanBodyBones.RightHand) : anim.GetBoneTransform(HumanBodyBones.LeftHand);
-            items = hand.GetComponentsInChildren<JUHoldableItem>();
+            items = hand.GetComponentsInChildren<JUHoldableItem>(true);   // Railbound: inactive items too (a network copy had only its active pistol, so it could never show another weapon)
 
             return items;
         }

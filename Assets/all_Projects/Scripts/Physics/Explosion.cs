@@ -21,6 +21,8 @@ namespace JUTPS.PhysicsScripts
         public float Damage = 100;
         /// <summary>Railbound: who set it off (the grenade's thrower): the hits are theirs, for kill credit and armor.</summary>
         [System.NonSerialized] public GameObject Instigator;
+        /// <summary>Railbound: the blast of a grenade thrown on another machine, shown here only (that machine does the damage).</summary>
+        [System.NonSerialized] public bool Replica;
         void Start()
         {
             if (ExplodeOnAwake) Explode();

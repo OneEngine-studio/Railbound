@@ -134,7 +134,8 @@ namespace Railbound.Gameplay
             }
 
             _charges = Mathf.Clamp(startingCharges, 0, Mathf.Max(1, maxCharges));
-            CreateOrFindHUD();
+            // the old bottom-left widget is not built any more: LoadoutHud's sonar tile shows the charges
+            // (it was hidden only once, so a widget built after that stayed on screen)
         }
 
         private void Update()

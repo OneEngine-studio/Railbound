@@ -168,6 +168,37 @@ namespace Railbound.Drop
         {
             if (IsAuthority && physicsTaken) Pin();
             PlaceAttachments();
+            ShowOwnBody(!(IsLocalPlayer && DropCamera.FirstPerson));
+        }
+
+        // First-person drop: the camera sits in the head, so looking down showed the inside of the own body and the pack straps.
+        // While it lasts, the local player's body and pack only cast shadows; every other screen still sees them.
+        private readonly List<(Renderer r, UnityEngine.Rendering.ShadowCastingMode mode)> fpHidden = new List<(Renderer, UnityEngine.Rendering.ShadowCastingMode)>();
+        private bool fpBodyHidden;
+        /// <summary>Test aid: the local player's body is drawn as shadow only right now.</summary>
+        public static bool OwnBodyHidden;
+        private void ShowOwnBody(bool show)
+        {
+            if (show == !fpBodyHidden) return;
+            fpBodyHidden = !show;
+            OwnBodyHidden = fpBodyHidden;
+            if (!show)
+            {
+                fpHidden.Clear();
+                var all = new List<Renderer>(GetComponentsInChildren<Renderer>(true));
+                if (pack != null) all.AddRange(pack.GetComponentsInChildren<Renderer>(true));
+                foreach (var r in all)
+                {
+                    if (r == null || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                    fpHidden.Add((r, r.shadowCastingMode));
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                }
+            }
+            else
+            {
+                foreach (var (r, mode) in fpHidden) if (r != null) r.shadowCastingMode = mode;
+                fpHidden.Clear();
+            }
         }
 
         private void Fly(float dt)
