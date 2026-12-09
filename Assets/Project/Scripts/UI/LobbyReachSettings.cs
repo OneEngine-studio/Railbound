@@ -122,7 +122,7 @@ namespace Railbound.UI
             if (account == null) return;
             var auth = AuthenticationService.Instance;
             bool signedIn = auth != null && auth.IsAuthenticated;
-            string name = signedIn && auth.Session != null && !string.IsNullOrEmpty(auth.Session.Username) ? auth.Session.Username : "Guest";
+            string name = signedIn && !string.IsNullOrEmpty(auth.PlayerName) ? auth.PlayerName : "Guest";
             account.SetPlayerName(name);
             account.SetAccountStatus(signedIn ? "Signed in" : "Not signed in", signedIn);
             account.SetServerText(ServerConfig.NakamaHost);

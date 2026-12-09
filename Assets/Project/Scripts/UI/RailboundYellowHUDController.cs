@@ -534,6 +534,8 @@ namespace Railbound.UI
                     {
                         username = profile.username;
                     }
+                    // a store account shows its OneEngine Store name, never the random name it was created with
+                    if (AuthenticationService.Instance.IsStoreAccount && !string.IsNullOrEmpty(AuthenticationService.Instance.DisplayName)) username = AuthenticationService.Instance.DisplayName;
                     await PlayerProgression.LoadAsync();   // level, XP and coins (cloud copy merged with this device's)
                 }
             }

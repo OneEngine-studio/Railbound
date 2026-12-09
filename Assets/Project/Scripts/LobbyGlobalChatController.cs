@@ -267,7 +267,7 @@ namespace Railbound.UI
             string myUsername = "You";
             if (AuthenticationService.Instance != null && AuthenticationService.Instance.Session != null)
             {
-                string uname = AuthenticationService.Instance.Session.Username;
+                string uname = AuthenticationService.Instance.PlayerName;
                 if (!string.IsNullOrEmpty(uname)) myUsername = uname;
             }
 

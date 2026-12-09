@@ -291,6 +291,8 @@ namespace Railbound.UI
                         username = profile.username;
                         levelStr = $"LVL. {profile.experienceLevel}";
                     }
+                    // a store account shows its OneEngine Store name, never the random name it was created with
+                    if (AuthenticationService.Instance.IsStoreAccount && !string.IsNullOrEmpty(AuthenticationService.Instance.DisplayName)) username = AuthenticationService.Instance.DisplayName;
                 }
             }
             catch (Exception ex)

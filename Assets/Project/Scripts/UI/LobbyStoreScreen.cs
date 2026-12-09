@@ -6,9 +6,10 @@ using UnityEngine.UI;
 namespace Railbound.UI
 {
     /// <summary>
-    /// The STORE menu. The OPERATORS tab is real: it lists the operators of the game with their role and skills, and EQUIP picks one for
-    /// the lobby and the match. Weapons, Bundles and Currency need a payment backend that does not exist yet, so they show an honest
-    /// COMING SOON panel: there are no prices and nothing can be bought.
+    /// The STORE menu. OPERATORS lists the operators (skins) with their role and skills: buy with coins, EQUIP picks one for the lobby and
+    /// the match. CURRENCY sells coin packs for real money: BUY opens Stripe's own payment page in the browser (no card ever reaches the
+    /// game), and the coins arrive once the server has Stripe's confirmation (watched here while the page is open, and on every lobby
+    /// load). Weapons and Bundles show an honest COMING SOON panel.
     /// </summary>
     public class LobbyStoreScreen : LobbyMenuScreen
     {
@@ -23,7 +24,7 @@ namespace Railbound.UI
             "",
             "Weapon skins and attachments will appear here when the store opens.",
             "Bundles of operators, looks and weapons will appear here when the store opens.",
-            "Buying coins and gems needs payments, which are not connected yet.",
+            "",
         };
 
         private readonly List<Image> tabBg = new List<Image>();
@@ -36,6 +37,12 @@ namespace Railbound.UI
         private string statusMessage = "";
         private int page;
         private const int MaxCols = 7;
+
+        // coin packs
+        private List<PlayerProgression.CoinPack> packs;
+        private bool packsEnabled, packsLoading, checkoutBusy;
+        private string packsStatus = "", coinMessage = "";
+        private float watchUntil, nextClaim;
 
         protected override void BuildContent(RectTransform c)
         {
@@ -54,7 +61,7 @@ namespace Railbound.UI
             Refresh();
         }
 
-        private void OnCoinsChanged() { if (IsOpen && tab == 0) Refresh(false); }
+        private void OnCoinsChanged() { if (IsOpen && (tab == 0 || tab == 3)) Refresh(false); }
 
         private void OnDisable() { Unsubscribe(); }
         protected override void OnDestroy() { Unsubscribe(); base.OnDestroy(); }
@@ -76,6 +83,7 @@ namespace Railbound.UI
 
         protected override void OnTick()
         {
+            WatchPurchase();
             if (fade >= 1f) return;
             fade = Mathf.MoveTowards(fade, 1f, Time.unscaledDeltaTime * 4f);
             float e = 1f - (1f - fade) * (1f - fade);
@@ -104,7 +112,7 @@ namespace Railbound.UI
         {
             MarkTabs(tabBg, tabLabel, tab);
             for (int i = body.childCount - 1; i >= 0; i--) Destroy(body.GetChild(i).gameObject);
-            if (tab == 0) BuildOperators(); else BuildSoon();
+            if (tab == 0) BuildOperators(); else if (tab == 3) BuildCurrency(); else BuildSoon();
             fade = animate ? 0f : 1f;
             if (!animate) for (int i = 0; i < body.childCount; i++) { var g = body.GetChild(i).GetComponent<CanvasGroup>(); if (g != null) g.alpha = 1f; }
         }
@@ -241,6 +249,8 @@ namespace Railbound.UI
         private void TurnPage(int delta) { page += delta; Refresh(); }
         /// <summary>Test aid (StoreShotAid): turn the operator grid like the pager does.</summary>
         public void TestTurnPage(int delta) => TurnPage(delta);
+        /// <summary>Test aid (StoreShotAid): open a tab like its button does (3 = CURRENCY).</summary>
+        public void TestSetTab(int t) => SetTab(t);
 
         private void SkillLine(RectTransform card, string kind, string skill, float y)
         {
@@ -287,6 +297,131 @@ namespace Railbound.UI
                 default: statusMessage = "NOT AVAILABLE"; break;
             }
             if (IsOpen && tab == 0) Refresh(false);
+        }
+
+        // ---------------- currency (real money) ----------------
+        private void BuildCurrency()
+        {
+            var auth = AuthenticationService.Instance;
+            if (auth == null || !auth.IsStoreAccount) { BuildNotice("SIGN IN WITH ONEENGINE", "Coins are bought with your OneEngine Store account. Sign in with it to buy coins."); return; }
+            if (packs == null)
+            {
+                if (!packsLoading) _ = LoadPacksAsync();
+                LabelC(body, "LOADING COIN PACKS...", 18, true, Dim, Vector2.zero, new Vector2(1200f, 30f));
+                return;
+            }
+            if (packsStatus == "offline") { BuildNotice("CAN'T REACH THE SERVER", "The coin packs could not be loaded. Check your connection and open the tab again."); packs = null; return; }
+            if (!packsEnabled || packs.Count == 0) { BuildNotice("PURCHASES ARE PAUSED", "Buying coins is not available right now. Nothing can be charged."); return; }
+
+            int coins = PlayerProgression.Current.coins;
+            var balance = LabelC(body, "YOUR BALANCE   " + coins.ToString("N0") + " COINS", 20, true, Color.white, new Vector2(0f, 340f), new Vector2(1500f, 30f)); balance.characterSpacing = 6f;
+
+            const float gap = 24f, cardW = 380f, cardH = 470f;
+            int n = packs.Count;
+            float x0 = -(n * cardW + (n - 1) * gap) * 0.5f + cardW * 0.5f;
+            for (int i = 0; i < n; i++)
+            {
+                var pack = packs[i];
+                bool best = i == n - 1;
+                var card = NewRect("Pack " + pack.id, body, new Vector2(0.5f, 0.5f), new Vector2(cardW, cardH), new Vector2(x0 + i * (cardW + gap), 30f));
+                card.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
+                var frame = Img("Frame", card, best ? Accent : new Color(1f, 1f, 1f, 0.14f)); Stretch(frame.rectTransform);
+                var bg = Img("Bg", card, Panel);
+                bg.rectTransform.anchorMin = Vector2.zero; bg.rectTransform.anchorMax = Vector2.one; bg.rectTransform.offsetMin = new Vector2(3, 3); bg.rectTransform.offsetMax = new Vector2(-3, -3);
+                var band = Img("Band", card, new Color(1f, 1f, 1f, 0.06f)); Place(band.rectTransform, new Vector2(0f, cardH * 0.5f - 120f), new Vector2(cardW - 6f, 234f));
+
+                var amount = LabelC(card, pack.coins.ToString("N0"), 76, true, Color.white, new Vector2(0f, cardH * 0.5f - 105f), new Vector2(cardW - 30f, 90f)); amount.characterSpacing = 2f;
+                LabelC(card, "COINS", 18, true, Dim, new Vector2(0f, cardH * 0.5f - 170f), new Vector2(cardW - 30f, 26f)).characterSpacing = 14f;
+                var rule = Img("Rule", card, best ? Accent : new Color(1f, 1f, 1f, 0.5f)); Place(rule.rectTransform, new Vector2(0f, cardH * 0.5f - 237f), new Vector2(cardW - 6f, 3f));
+
+                if (!string.IsNullOrEmpty(pack.bonus))
+                {
+                    var tag = Img("Bonus", card, best ? Accent : Color.white);
+                    var tg = tag.rectTransform; tg.anchorMin = tg.anchorMax = new Vector2(1f, 1f); tg.pivot = new Vector2(1f, 1f); tg.anchoredPosition = new Vector2(-3f, -3f); tg.sizeDelta = new Vector2(110f, 30f);
+                    LabelC(tg, pack.bonus + " BONUS", 13, true, Color.black, Vector2.zero, new Vector2(104f, 26f));
+                }
+                if (best)
+                {
+                    var tag = Img("Best", card, new Color(1f, 1f, 1f, 0.14f));
+                    var tg = tag.rectTransform; tg.anchorMin = tg.anchorMax = new Vector2(0f, 1f); tg.pivot = new Vector2(0f, 1f); tg.anchoredPosition = new Vector2(3f, -3f); tg.sizeDelta = new Vector2(120f, 30f);
+                    LabelC(tg, "BEST VALUE", 13, true, Dim, Vector2.zero, new Vector2(116f, 26f));
+                }
+
+                var price = LabelC(card, Price(pack), 40, true, Color.white, new Vector2(0f, -40f), new Vector2(cardW - 30f, 56f)); price.characterSpacing = 2f;
+                LabelC(card, "ONE-TIME PURCHASE", 13, false, Faint, new Vector2(0f, -84f), new Vector2(cardW - 30f, 20f)).characterSpacing = 6f;
+                string id = pack.id;
+                var buy = MakeButton(card, checkoutBusy ? "OPENING..." : "BUY", new Vector2(0f, -cardH * 0.5f + 48f), new Vector2(cardW - 40f, 56f), true, () => _ = BuyCoinsAsync(id));
+                if (checkoutBusy) buy.interactable = false;
+            }
+
+            string note = !string.IsNullOrEmpty(coinMessage) ? coinMessage
+                : "Payments are handled by Stripe in your browser. Coins are added to this account after the payment is confirmed.";
+            LabelC(body, note, 16, !string.IsNullOrEmpty(coinMessage), !string.IsNullOrEmpty(coinMessage) ? Color.white : Dim, new Vector2(0f, -300f), new Vector2(1500f, 26f));
+            LabelC(body, "PRICES IN " + (packs[0].currency ?? "usd").ToUpperInvariant() + ".  COINS UNLOCK OPERATORS IN THE OPERATORS TAB.", 13, false, Faint, new Vector2(0f, -336f), new Vector2(1500f, 20f)).characterSpacing = 4f;
+        }
+
+        private static string Price(PlayerProgression.CoinPack p)
+        {
+            string sym = p.currency == "usd" ? "$" : p.currency == "eur" ? "\u20ac" : p.currency == "gbp" ? "\u00a3" : "";
+            string amount = (p.amountCents / 100m).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            return sym.Length > 0 ? sym + amount : amount + " " + p.currency.ToUpperInvariant();
+        }
+
+        private async System.Threading.Tasks.Task LoadPacksAsync()
+        {
+            packsLoading = true;
+            var r = await PlayerProgression.CoinPacksAsync();
+            packsLoading = false;
+            if (this == null) return;
+            packs = r.packs; packsEnabled = r.enabled; packsStatus = r.status;
+            if (IsOpen && tab == 3) Refresh();
+        }
+
+        private async System.Threading.Tasks.Task BuyCoinsAsync(string packId)
+        {
+            if (checkoutBusy) return;
+            checkoutBusy = true;
+            coinMessage = "";
+            Refresh(false);
+            var r = await PlayerProgression.CoinCheckoutAsync(packId);
+            checkoutBusy = false;
+            if (this == null) return;
+            if (r.status == "ok" && !string.IsNullOrEmpty(r.url) && r.url.StartsWith("https://checkout.stripe.com/", System.StringComparison.Ordinal))
+            {
+                Application.OpenURL(r.url);
+                coinMessage = "COMPLETE THE PAYMENT IN YOUR BROWSER. YOUR COINS APPEAR HERE WHEN IT IS CONFIRMED.";
+                watchUntil = Time.unscaledTime + 15f * 60f;
+                nextClaim = Time.unscaledTime + 5f;
+            }
+            else coinMessage = (string.IsNullOrEmpty(r.message) ? "THE PAYMENT PAGE COULD NOT BE OPENED. NOTHING WAS CHARGED." : r.message.ToUpperInvariant());
+            if (IsOpen && tab == 3) Refresh(false);
+        }
+
+        // while a payment page is open: ask the server every few seconds whether the coins can be delivered
+        private void WatchPurchase()
+        {
+            if (watchUntil <= 0f || Time.unscaledTime < nextClaim) return;
+            if (Time.unscaledTime > watchUntil) { watchUntil = 0f; return; }
+            nextClaim = Time.unscaledTime + 4f;
+            _ = ClaimAsync();
+        }
+
+        private async System.Threading.Tasks.Task ClaimAsync()
+        {
+            int added = await PlayerProgression.ClaimPurchasesAsync();
+            if (this == null || added <= 0) return;
+            watchUntil = 0f;
+            coinMessage = "+" + added.ToString("N0") + " COINS ADDED. THANK YOU!";
+            if (IsOpen && tab == 3) Refresh(false);
+        }
+
+        private void BuildNotice(string head, string message)
+        {
+            var box = NewRect("Notice", body, new Vector2(0.5f, 0.5f), new Vector2(1760f, 700f), new Vector2(0f, 0f));
+            box.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
+            var bg = Img("Bg", box, Panel); Stretch(bg.rectTransform);
+            var h = LabelC(box, head, 48, true, Color.white, new Vector2(0f, 40f), new Vector2(1400f, 70f)); h.characterSpacing = 12f;
+            var t = LabelC(box, message, 20, false, Dim, new Vector2(0f, -40f), new Vector2(1000f, 80f)); t.enableWordWrapping = true;
         }
 
         // ---------------- coming soon ----------------

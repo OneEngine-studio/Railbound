@@ -14,7 +14,7 @@ public static class ServerConfig
     // OneEngine Store Platform API (accounts, launch tickets) for the in-game "SIGN IN WITH ONEENGINE". Empty until the Platform API
     // is deployed: the login screen then offers only the guest sign-in, as before. Starting from the OneEngine launcher (--oe-ticket)
     // does not need it (Nakama redeems the ticket itself). Test builds can point at a Platform API on this machine with -test-store.
-    public const string StoreApiUrl = "";
+    public const string StoreApiUrl = "https://store.kushanherath.me";
     public const string StoreProductId = "railbound";
 
     // Fallback address of a game server when no server was allocated (direct join). Normally Nakama's "railbound_allocate"

@@ -21,3 +21,10 @@ The models came from the `env_model` download (11 archives). None of the archive
 - Reduced to 2048 (buildings) or 1024 (small props).
 - HDRP mask maps are packed from the separate metal / AO / roughness maps (R metal, G AO, A smoothness).
 - The conversion and texture preparation used `tools/env-props/prep_env.py`.
+
+## Town textures (`Assets/Project/Resources/Towns`)
+
+The MAP-2 towns (`MapTowns.cs`) use tileable texture sets from [ambientCG](https://ambientcg.com). They are **CC0** (public domain), so no credit is required and commercial use is allowed.
+- Sets: Bricks105, Plaster007, PaintedPlaster017, Concrete042A, CorrugatedSteel005, CorrugatedSteel006A, Planks037A, PaintedMetal006.
+- Downloaded as 2K JPG and reduced to 1K.
+- Each set keeps the colour map and the OpenGL normal map. The HDRP mask is packed from the metalness, AO and roughness maps (R metal, G AO, A smoothness = 1 - roughness).

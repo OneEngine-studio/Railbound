@@ -225,6 +225,11 @@ namespace Railbound.UI
                 Btn("NOT NOW", RBButton.Kind.Ghost, back, "ESC");
                 return;
             }
+            if (PlayAsGuest == null)
+            {
+                Note("Use your OneEngine Store account, the same one as in the launcher.");
+                return;
+            }
             if (OneEngineApi.Available) Divider("OR");
             var guest = Btn("PLAY AS GUEST", OneEngineApi.Available ? RBButton.Kind.Ghost : RBButton.Kind.Primary, () => _ = GuestAsync());
             if (!OneEngineApi.Available) primary = guest;

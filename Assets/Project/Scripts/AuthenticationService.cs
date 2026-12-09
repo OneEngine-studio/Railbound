@@ -169,6 +169,13 @@ public class AuthenticationService : MonoBehaviour
             Debug.Log($"[Auth] Session restored user={_session.UserId} username={_session.Username}");
             await EnsureSocketAsync();
             await RefreshAccountInfoAsync();
+            if (!IsStoreAccount && !GuestAllowed)
+            {
+                Debug.Log("[Auth] The saved session is a guest account: this version signs in with OneEngine only");
+                Logout();
+                IsAuthenticationReady = true;
+                return;
+            }
             PlaytimeHeartbeat.EnsureRunning();
             IsAuthenticationReady = true;
             OnLoginSuccess?.Invoke(AuthResult.Success(currentUserId));
@@ -297,6 +304,11 @@ public class AuthenticationService : MonoBehaviour
 
     /// <summary>The account behind the session: a OneEngine Store account ("oe:" identity) or a guest, and its display name.</summary>
     public bool IsStoreAccount { get; private set; }
+    /// <summary>Release builds sign in only with a OneEngine Store account; the editor and development/QA builds may still play as a guest.</summary>
+    public static bool GuestAllowed => Application.isEditor || Debug.isDebugBuild;
+    /// <summary>The name to show for the signed-in player: a store account's store name, otherwise the account's username.</summary>
+    public string PlayerName => IsStoreAccount && !string.IsNullOrEmpty(DisplayName) ? DisplayName
+        : (_session != null && !string.IsNullOrEmpty(_session.Username) ? _session.Username : DisplayName);
     public string DisplayName { get; private set; } = "";
     public event Action AccountInfoChanged;
 
@@ -442,6 +454,7 @@ public class AuthenticationService : MonoBehaviour
 
     public async Task<AuthResult> LoginAsGuestAsync()
     {
+        if (!GuestAllowed) return AuthResult.Failure("Sign in with your OneEngine account to play.");
         InitClient();
         try
         {

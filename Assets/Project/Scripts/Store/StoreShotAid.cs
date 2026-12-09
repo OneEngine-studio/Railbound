@@ -48,6 +48,7 @@ namespace Railbound.UI
                 case "launcher": yield return LauncherFlow(); break;
                 case "guest": yield return GuestFlow(); break;
                 case "offline": yield return OfflineFlow(); break;
+                case "coins": yield return CoinsFlow(); break;
                 default: Debug.LogError("[StoreShot] unknown -storeflow " + flow); break;
             }
             Log("done");
@@ -129,6 +130,47 @@ namespace Railbound.UI
                 yield return new WaitForSecondsRealtime(1.5f);
                 yield return Shot("77_store_page2");
             }
+        }
+
+        // launcher sign-in, then a coin pack bought in the in-game store: the checkout is real (the Platform API asks Stripe), the
+        // payment is a signed test webhook from outside (qa: it waits for DIR/checkout.txt and answers with DIR/paid.flag)
+        private IEnumerator CoinsFlow()
+        {
+            yield return Lobby();
+            if (Hud() == null) yield break;
+            var auth = AuthenticationService.Instance;
+            Log("account: store=" + auth.IsStoreAccount + " name='" + auth.PlayerName + "' display='" + auth.DisplayName + "' coins=" + PlayerProgression.Current.coins);
+            yield return new WaitForSecondsRealtime(8f);
+            yield return Shot("80_lobby_store_name");
+            Hud().SelectNavTab(5);
+            yield return new WaitForSecondsRealtime(1.5f);
+            var store = FindFirstObjectByType<LobbyStoreScreen>(FindObjectsInactive.Include);
+            if (store == null) { Debug.LogError("[StoreShot] no store screen"); yield break; }
+            store.TestSetTab(3);
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Shot("81_store_currency");
+
+            int before = PlayerProgression.Current.coins;
+            var checkout = PlayerProgression.CoinCheckoutAsync("coins_2200");
+            yield return new WaitUntil(() => checkout.IsCompleted);
+            var (status, url, message) = checkout.Result;
+            Log("checkout: " + status + " " + url + " " + message);
+            if (status != "ok") yield break;
+            File.WriteAllText(Path.Combine(dir, "checkout.txt"), url);
+            yield return Until(() => File.Exists(Path.Combine(dir, "paid.flag")), 60f, "nobody paid");
+            int got = 0;
+            for (float t = 0f; t < 20f && got == 0; t += 2f)
+            {
+                var claim = PlayerProgression.ClaimPurchasesAsync();
+                yield return new WaitUntil(() => claim.IsCompleted);
+                got = claim.Result;
+                if (got == 0) yield return new WaitForSecondsRealtime(2f);
+            }
+            Log("claimed " + got + " coins: " + before + " -> " + PlayerProgression.Current.coins);
+            store.TestSetTab(0);
+            store.TestSetTab(3);
+            yield return new WaitForSecondsRealtime(2f);
+            yield return Shot("82_store_after_purchase");
         }
 
         // a guest links a OneEngine account from the achievements screen: one that already has a profile (refused), then a new one

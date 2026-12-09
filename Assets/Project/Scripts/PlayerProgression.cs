@@ -325,6 +325,41 @@ public static class PlayerProgression
         if (!UsesServer) { Changed?.Invoke(); return; }
         var reply = await CallAsync("railbound_profile", "{}");
         if (reply == null || !ApplyServerReply(reply)) Changed?.Invoke();   // unreachable: the cached copy stays on screen, read-only in effect
+        else if (AuthenticationService.Instance != null && AuthenticationService.Instance.IsStoreAccount) _ = ClaimPurchasesAsync();   // coins bought in the launcher
+    }
+
+    // ---------------- coin packs (real money: OneEngine Store + Stripe; the server delivers paid orders) ----------------
+    public class CoinPack { public string id, name, bonus, currency; public int coins, amountCents; }
+
+    /// <summary>The coin packs for sale. enabled is false when buying is switched off; status "offline" when the server did not answer.</summary>
+    public static async Task<(bool enabled, List<CoinPack> packs, string status)> CoinPacksAsync()
+    {
+        var list = new List<CoinPack>();
+        var reply = await CallAsync("railbound_coin_packs", "{}");
+        if (reply == null) return (false, list, "offline");
+        if (reply["packs"] is JArray arr)
+            foreach (var p in arr)
+                list.Add(new CoinPack { id = (string)p["id"], name = (string)p["name"], bonus = (string)p["bonus"] ?? "", currency = (string)p["currency"] ?? "usd", coins = (int?)p["coins"] ?? 0, amountCents = (int?)p["amountCents"] ?? 0 });
+        return ((bool?)reply["enabled"] ?? false, list, (string)reply["status"] ?? "ok");
+    }
+
+    /// <summary>Opens a Stripe Checkout for a pack: status "ok" with the payment page's address, or the reason it cannot.</summary>
+    public static async Task<(string status, string url, string message)> CoinCheckoutAsync(string packId)
+    {
+        var reply = await CallAsync("railbound_coin_checkout", new JObject { ["packId"] = packId }.ToString(Formatting.None));
+        if (reply == null) return ("offline", null, "Can't reach the server. Nothing was charged.");
+        return ((string)reply["status"] ?? "unavailable", (string)reply["url"], (string)reply["message"] ?? "");
+    }
+
+    /// <summary>Delivers paid coin orders into the profile (the server adds each order once). Returns the coins added now.</summary>
+    public static async Task<int> ClaimPurchasesAsync()
+    {
+        var reply = await CallAsync("railbound_claim_purchases", "{}");
+        if (reply == null) return 0;
+        int added = 0;
+        if (reply["delivered"] is JArray d) foreach (var o in d) added += (int?)o["coins"] ?? 0;
+        if (added > 0) { ApplyServerReply(reply); Debug.Log("[Progress] Coin purchase delivered: +" + added + " coins"); }
+        return added;
     }
 
     // ---------------- operators (character models) ----------------

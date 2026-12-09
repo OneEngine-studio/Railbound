@@ -162,7 +162,7 @@ public partial class LoginUI : MonoBehaviour
         bool launcher = auth.LauncherSignInRunning;
         if (!launcher && !Railbound.Store.OneEngineApi.Available) return;
         storePanel = Railbound.UI.OneEngineSignInPanel.CreateForLogin();
-        storePanel.PlayAsGuest = () => auth.LoginAsGuestAsync();
+        if (AuthenticationService.GuestAllowed) storePanel.PlayAsGuest = () => auth.LoginAsGuestAsync();   // release builds: OneEngine only
         // the panel replaces the old sign-in dock and the centre logo with its status line (it shows its own)
         foreach (var path in new[] { "Canvas/LoginDock", "Canvas/LoginPanel" })
         {

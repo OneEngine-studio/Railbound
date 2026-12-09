@@ -432,7 +432,7 @@ namespace Railbound.BR
         private string HumanName(JUCharacterController c, ulong clientId)
         {
             string saved = null;
-            try { var auth = AuthenticationService.Instance; if (auth != null && auth.IsAuthenticated && auth.Session != null) saved = auth.Session.Username; }
+            try { var auth = AuthenticationService.Instance; if (auth != null && auth.IsAuthenticated && auth.Session != null) saved = auth.PlayerName; }
             catch (Exception) { /* offline editor play: no account */ }
             bool local = !NetworkActive || (c.TryGetComponent(out NetworkObject no) && no.IsOwner);
             if (local && !string.IsNullOrWhiteSpace(saved)) return saved;
